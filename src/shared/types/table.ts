@@ -38,6 +38,10 @@ export type BuiltInTableColumnTypeName = 'text' | 'number' | 'decimal' | 'percen
 
 export type TableAggregate<Row> = 'sum' | 'average' | 'count' | 'min' | 'max' | ((rows: Row[]) => unknown)
 
+export type TableColumnPinning = 'start' | 'end'
+
+export type TableFooter<Row> = string | number | ((matchingRows: Row[]) => unknown)
+
 export interface TableColumn<Row = Record<string, unknown>> {
   key: string
   label?: string
@@ -59,6 +63,10 @@ export interface TableColumn<Row = Record<string, unknown>> {
   headerClass?: ClassNameValue
   cellClass?: ClassNameValue | ((row: Row) => ClassNameValue)
   aggregate?: TableAggregate<Row>
+  pinned?: TableColumnPinning
+  hidden?: boolean
+  mergeRepeated?: boolean
+  footer?: TableFooter<Row>
 }
 
 export type TableRowColor = 'success' | 'warning' | 'danger' | 'info'

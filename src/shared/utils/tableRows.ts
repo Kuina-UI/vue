@@ -1,6 +1,13 @@
-import type { TableColumn, TableColumnFilters, TableColumnSettings, TableSort } from '../types/table'
+import type {
+  TableColumn,
+  TableColumnFilters,
+  TableColumnSettings,
+  TableRowKey,
+  TableRowKeyReader,
+  TableSort,
+} from '../types/table'
 import { normalizeSearchText } from './normalizeSearchText'
-import { compareRowsOnColumn, formatCellValue, isEmptyCellValue, readCellValue } from './tableColumns'
+import { compareRowsOnColumn, formatCellValue, isEmptyCellValue, readCellValue, readRowKey } from './tableColumns'
 import { hasMatchingDescendant } from './tableTree'
 import { warnInDevelopment } from './warnInDevelopment'
 
@@ -96,9 +103,7 @@ export function createRowMatcher<Row>(rowFiltering: TableRowFiltering<Row>) {
 export function filterTableRows<Row>(rows: Row[], rowFiltering: TableRowFiltering<Row>) {
   const matchesRow = createRowMatcher(rowFiltering)
 
-  return rows.filter(
-    (row) => matchesRow(row) || hasMatchingDescendant(row, rowFiltering.childrenKey, matchesRow),
-  )
+  return rows.filter((row) => matchesRow(row) || hasMatchingDescendant(row, rowFiltering.childrenKey, matchesRow))
 }
 
 /** Sort rows by each sort entry in turn, keeping the original order between equal rows. */
@@ -120,6 +125,23 @@ export function sortTableRows<Row>(rows: Row[], rowSorting: TableRowSorting<Row>
 
     return 0
   })
+}
+
+/** Move the pinned rows to the top, in the order of their keys, and keep the other rows in place. */
+export function pinTableRows<Row>(
+  rows: Row[],
+  pinnedRowKeys: TableRowKey[] | undefined,
+  rowKey: TableRowKeyReader<Row>,
+) {
+  if (!pinnedRowKeys?.length) return rows
+
+  const rowsByKey = new Map<TableRowKey, Row>(rows.map((row) => [readRowKey(row, rowKey), row]))
+  const pinnedRows = [...new Set(pinnedRowKeys)].flatMap<Row>((pinnedRowKey) =>
+    rowsByKey.has(pinnedRowKey) ? [rowsByKey.get(pinnedRowKey) as Row] : [],
+  )
+  const pinnedRowSet = new Set(pinnedRows)
+
+  return [...pinnedRows, ...rows.filter((row) => !pinnedRowSet.has(row))]
 }
 
 /** Turn the search, the filters and the sort into text, so an equal object written again changes nothing. */

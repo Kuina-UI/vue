@@ -27,6 +27,7 @@ export interface TableProps<Row> {
   groupBy?: string
   groupLabel?: (groupValue: unknown, groupRows: Row[]) => string
   childrenKey?: string
+  pinnedRows?: TableRowKey[]
   selectable?: boolean
   isRowSelectable?: (row: Row) => boolean
   loading?: boolean
@@ -38,6 +39,11 @@ export interface TableProps<Row> {
   striped?: boolean
   hoverable?: boolean
   hideHeader?: boolean
+  sticky?: boolean | 'header' | 'footer'
+  maxHeight?: string
+  surface?: TableThemeVariants['surface']
+  responsive?: TableThemeVariants['responsive']
+  lineNumbers?: boolean
   rowHeight?: number
   rowClass?: (row: Row) => ClassNameValue
   rowColor?: (row: Row) => TableRowColor | undefined
@@ -46,6 +52,7 @@ export interface TableProps<Row> {
   selectRowLabel?: (rowLabel: string) => string
   loadingLabel?: string
   detailsColumnLabel?: string
+  lineNumberColumnLabel?: string
   toggleRowDetailsLabel?: (rowLabel: string, isExpanded: boolean) => string
   toggleRowChildrenLabel?: (rowLabel: string, isExpanded: boolean) => string
   toggleGroupLabel?: (groupLabel: string, isCollapsed: boolean) => string
@@ -77,6 +84,13 @@ export interface TableExpandedSlotProps<Row> {
   row: Row
 }
 
+export interface TableFooterSlotProps<Row> {
+  column: TableColumn<Row>
+  rows: Row[]
+  value: unknown
+  formattedValue: string
+}
+
 export type TableSlots<Row> = {
   caption?: () => unknown
   empty?: () => unknown
@@ -85,20 +99,21 @@ export type TableSlots<Row> = {
   [cellSlotName: `${string}-cell`]: ((cellSlotProps: TableCellSlotProps<Row>) => unknown) | undefined
 } & {
   [headerSlotName: `${string}-header`]: ((headerSlotProps: TableHeaderSlotProps<Row>) => unknown) | undefined
+} & {
+  [footerSlotName: `${string}-footer`]: ((footerSlotProps: TableFooterSlotProps<Row>) => unknown) | undefined
 }
-
 </script>
 
 <script setup lang="ts" generic="Row, RowKey extends TableRowKey = TableRowKey">
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Minus } from 'lucide-vue-next'
-import { computed, type FunctionalComponent, h, shallowRef, useId, watch } from 'vue'
+import { computed, type FunctionalComponent, h, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { KButton } from '../../elements/button'
 import { KCheckbox } from '../../elements/checkbox'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
 import { KTooltip } from '../../elements/tooltip'
 import { useRowSelection } from '../../shared/composables/useRowSelection'
 import { useTableRows } from '../../shared/composables/useTableRows'
-import type { TableSort } from '../../shared/types/table'
+import type { TableColumnPinning, TableSort } from '../../shared/types/table'
 import {
   formatCellValue,
   formatColumnValue,
@@ -108,17 +123,13 @@ import {
   resolveTableColumnType,
 } from '../../shared/utils/tableColumns'
 import { aggregateColumnValues } from '../../shared/utils/tableGroups'
-import {
-  createRowMatcher,
-  createRowQueryKey,
-  hasActiveRowFiltering,
-  sortTableRows,
-} from '../../shared/utils/tableRows'
+import { createRowMatcher, createRowQueryKey, hasActiveRowFiltering, sortTableRows } from '../../shared/utils/tableRows'
 import { hasMatchingDescendant, readRowChildren, type TableDisplayRow } from '../../shared/utils/tableTree'
 import { toggleColumnSort } from '../../shared/utils/toggleColumnSort'
 import { isDevelopmentBuild, warnInDevelopment } from '../../shared/utils/warnInDevelopment'
 import { tableTheme } from './table.theme'
 import TableCellText from './TableCellText.vue'
+import { usePinnedColumnOffsets } from './usePinnedColumnOffsets'
 import { type TableSectionItem, useTableSections } from './useTableSections'
 
 const props = withDefaults(defineProps<TableProps<Row>>(), {
@@ -128,11 +139,14 @@ const props = withDefaults(defineProps<TableProps<Row>>(), {
   variant: 'plain',
   dividers: 'rows',
   size: 'md',
+  surface: 'widget',
+  responsive: 'scroll',
   selectAllLabel: 'Select all rows',
   selectRowLabel: (rowLabel: string) => `Select ${rowLabel}`,
   childrenKey: 'children',
   loadingLabel: 'Loading',
   detailsColumnLabel: 'Details',
+  lineNumberColumnLabel: 'Row',
   toggleRowDetailsLabel: (rowLabel: string, isExpanded: boolean) =>
     `${isExpanded ? 'Hide' : 'Show'} details for ${rowLabel}`,
   toggleRowChildrenLabel: (rowLabel: string, isExpanded: boolean) =>
@@ -162,6 +176,7 @@ const interactiveElementSelector = 'a, button, input, select, textarea, label, [
 const skeletonBarWidths = ['w-24', 'w-16', 'w-20']
 const selectionColumnKey = '__selection'
 const detailsColumnKey = '__details'
+const lineNumberColumnKey = '__lineNumber'
 
 const resolvedRowKey = computed(() => props.rowKey ?? ('id' as TableRowKeyReader<Row>))
 
@@ -181,13 +196,26 @@ const tableRowsOptions = {
   rowsPerPage: () => props.rowsPerPage,
   serverSide: () => props.serverSide,
   childrenKey: () => props.childrenKey,
+  rowKey: resolvedRowKey,
+  pinnedRows: () => props.pinnedRows,
 }
 
 const {
   resolvedColumns,
+  matchingRows,
   visibleRows,
   matchingRowCount: currentMatchingRowCount,
 } = useTableRows(() => props.rows, tableRowsOptions)
+
+const displayedDataColumns = computed(() => {
+  const shownColumns = resolvedColumns.value.filter((column) => !column.hidden)
+
+  return [
+    ...shownColumns.filter((column) => column.pinned === 'start'),
+    ...shownColumns.filter((column) => column.pinned !== 'start' && column.pinned !== 'end'),
+    ...shownColumns.filter((column) => column.pinned === 'end'),
+  ]
+})
 
 const rowFiltering = computed(() => ({
   columns: resolvedColumns.value,
@@ -231,6 +259,7 @@ function orderChildRows(childRows: Row[]) {
 
 const { tableSections, displayedRows } = useTableSections(visibleRows, {
   columns: resolvedColumns,
+  mergedColumns: () => displayedDataColumns.value.filter((column) => column.mergeRepeated),
   columnSettings,
   groupBy: () => props.groupBy,
   groupLabel: () => props.groupLabel,
@@ -293,12 +322,22 @@ const edgeSpacing = computed(() => {
   return 'flush'
 })
 
+const hasStickyHeader = computed(() => props.sticky === true || props.sticky === 'header')
+
+const hasStickyFooter = computed(() => props.sticky === true || props.sticky === 'footer')
+
+const isStacked = computed(() => props.responsive === 'stack')
+
 const tableSlots = computed(() =>
   tableTheme({
     variant: props.variant,
     size: props.size,
     dividers: props.dividers,
     edgeSpacing: edgeSpacing.value,
+    surface: props.variant === 'card' ? 'widget' : props.surface,
+    responsive: props.responsive,
+    stickyHeader: hasStickyHeader.value,
+    stickyFooter: hasStickyFooter.value,
     hasFixedRowHeight: props.rowHeight !== undefined,
     showsCaption: props.showCaption,
     hidesHeader: props.hideHeader,
@@ -311,26 +350,54 @@ const tableSlots = computed(() =>
 interface RenderedColumn {
   key: string
   column?: TableColumn<Row>
+  pinned?: TableColumnPinning
 }
 
-const renderedColumns = computed<RenderedColumn[]>(() => [
-  ...(props.selectable ? [{ key: selectionColumnKey }] : []),
-  ...(slots.expanded ? [{ key: detailsColumnKey }] : []),
-  ...resolvedColumns.value.map((column) => ({ key: column.key, column })),
-])
+const controlColumnPinning = computed<TableColumnPinning | undefined>(() =>
+  displayedDataColumns.value[0]?.pinned === 'start' ? 'start' : undefined,
+)
 
-const columnLayouts = computed(() =>
-  renderedColumns.value.map(({ key, column }, columnIndex) => {
+const renderedColumns = computed<RenderedColumn[]>(() => {
+  const controlColumnKeys = [
+    ...(props.selectable ? [selectionColumnKey] : []),
+    ...(slots.expanded ? [detailsColumnKey] : []),
+    ...(props.lineNumbers ? [lineNumberColumnKey] : []),
+  ]
+
+  return [
+    ...controlColumnKeys.map((key) => ({ key, pinned: controlColumnPinning.value })),
+    ...displayedDataColumns.value.map((column) => ({ key: column.key, column, pinned: column.pinned })),
+  ]
+})
+
+const tableElement = useTemplateRef<HTMLTableElement>('tableElement')
+
+const { pinnedColumnStyles } = usePinnedColumnOffsets(tableElement, () => renderedColumns.value)
+
+const columnLayouts = computed(() => {
+  const columnPinnings = renderedColumns.value.map((renderedColumn) => renderedColumn.pinned)
+  const lastStartPinnedIndex = columnPinnings.lastIndexOf('start')
+  const firstEndPinnedIndex = columnPinnings.indexOf('end')
+
+  return renderedColumns.value.map(({ key, column, pinned }, columnIndex) => {
     const columnPosition = {
       isFirstColumn: columnIndex === 0,
       isLastColumn: columnIndex === renderedColumns.value.length - 1,
       isControlColumn: column === undefined,
       align: column ? resolveColumnAlign(column, columnSettings.value) : ('start' as const),
     }
+    const columnPinning = {
+      pinned,
+      isPinnedEdge: columnIndex === lastStartPinnedIndex || columnIndex === firstEndPinnedIndex,
+    }
     const cellVariants = {
       ...columnPosition,
+      ...columnPinning,
+      isOpaque: pinned !== undefined,
       wraps: Boolean(column?.wrap) && props.rowHeight === undefined,
-      usesTabularNumbers: column ? Boolean(resolveTableColumnType(column, columnSettings.value).tabularNumbers) : false,
+      usesTabularNumbers: column
+        ? Boolean(resolveTableColumnType(column, columnSettings.value).tabularNumbers)
+        : key === lineNumberColumnKey,
     }
     const staticCellClass = typeof column?.cellClass === 'function' ? undefined : column?.cellClass
 
@@ -340,17 +407,25 @@ const columnLayouts = computed(() =>
       cellVariants,
       headerCellClass: tableSlots.value.headerCell({
         ...columnPosition,
+        ...columnPinning,
+        isOpaque: hasStickyHeader.value || pinned !== undefined,
         class: [props.ui?.headerCell, column?.headerClass],
       }),
       cellClass: tableSlots.value.cell({ ...cellVariants, class: [props.ui?.cell, staticCellClass] }),
+      footerCellClass: tableSlots.value.footerCell({
+        ...columnPosition,
+        ...columnPinning,
+        isOpaque: hasStickyFooter.value || pinned !== undefined,
+        class: props.ui?.footerCell,
+      }),
       skeletonCellClass: tableSlots.value.skeletonCell({ ...columnPosition, class: props.ui?.skeletonCell }),
       skeletonContentClass: tableSlots.value.skeletonContent({
         align: columnPosition.align,
         class: props.ui?.skeletonContent,
       }),
     }
-  }),
-)
+  })
+})
 
 const emptyCellClass = computed(() =>
   tableSlots.value.emptyCell({ isFirstColumn: true, isLastColumn: true, class: props.ui?.emptyCell }),
@@ -362,13 +437,18 @@ const groupHeaderColumnSpan = computed(() => leadingControlColumnCount.value + 1
 
 const groupTotalColumnLayouts = computed(() => columnLayouts.value.slice(groupHeaderColumnSpan.value))
 
-const groupHeaderCellClass = computed(() =>
-  tableSlots.value.cell({
+const groupHeaderCellClass = computed(() => {
+  const lastSpannedColumnVariants = columnLayouts.value[groupHeaderColumnSpan.value - 1]?.cellVariants
+
+  return tableSlots.value.cell({
     isFirstColumn: true,
     isLastColumn: groupTotalColumnLayouts.value.length === 0,
+    pinned: lastSpannedColumnVariants?.pinned,
+    isPinnedEdge: lastSpannedColumnVariants?.isPinnedEdge,
+    isOpaque: lastSpannedColumnVariants?.isOpaque,
     class: tableSlots.value.groupHeaderCell({ class: props.ui?.groupHeaderCell }),
-  }),
-)
+  })
+})
 
 const groupTotalCellClasses = computed(() =>
   groupTotalColumnLayouts.value.map((columnLayout) =>
@@ -389,6 +469,38 @@ const detailsCellClass = computed(() =>
 
 const showsSkeletonRows = computed(() => props.loading && props.rows.length === 0)
 
+const lineNumberOffset = computed(() => (props.rowsPerPage ? (page.value - 1) * props.rowsPerPage : 0))
+
+const showsFooter = computed(() => displayedDataColumns.value.some(hasFooterContent))
+
+const footerValues = computed(() => {
+  const footerValuesByColumnKey: Record<string, { value: unknown; formattedValue: string }> = {}
+
+  for (const column of displayedDataColumns.value) {
+    const { footer } = column
+
+    if (footer === undefined) continue
+
+    if (typeof footer === 'string') {
+      footerValuesByColumnKey[column.key] = { value: footer, formattedValue: footer }
+      continue
+    }
+
+    const footerValue = typeof footer === 'function' ? footer(matchingRows.value) : footer
+
+    footerValuesByColumnKey[column.key] = {
+      value: footerValue,
+      formattedValue: formatColumnValue(footerValue, column, columnSettings.value),
+    }
+  }
+
+  return footerValuesByColumnKey
+})
+
+function hasFooterContent(column: TableColumn<Row> | undefined) {
+  return column !== undefined && (column.footer !== undefined || slots[`${column.key}-footer`] !== undefined)
+}
+
 const rowHeightStyle = computed(() => (props.rowHeight === undefined ? undefined : { height: `${props.rowHeight}px` }))
 
 function findSkeletonBarWidth(skeletonCellIndex: number) {
@@ -402,7 +514,7 @@ function findRowKey(row: Row) {
 function findRowLabel(row: Row) {
   if (props.rowLabel) return props.rowLabel(row)
 
-  const [firstColumn] = resolvedColumns.value
+  const [firstColumn] = displayedDataColumns.value
 
   return firstColumn ? formatCellValue(row, firstColumn, columnSettings.value) : String(findRowKey(row))
 }
@@ -423,10 +535,21 @@ function toggleSortFromHeader(column: TableColumn<Row>, clickEvent: MouseEvent) 
   sort.value = toggleColumnSort(sort.value, column, { keepsOtherColumns: clickEvent.shiftKey })
 }
 
+function findRowTint(row: Row) {
+  if (props.selectable && isRowSelected(row)) return 'selected'
+
+  return props.rowColor?.(row) ?? 'none'
+}
+
 function resolveRowClass(row: Row) {
+  const rowTint = findRowTint(row)
+  const hasRowTint = rowTint !== 'none'
+
   return tableSlots.value.row({
-    isSelected: props.selectable && isRowSelected(row),
-    rowColor: props.rowColor?.(row),
+    isSelected: rowTint === 'selected',
+    rowColor: rowTint === 'selected' || rowTint === 'none' ? undefined : rowTint,
+    striped: props.striped && !hasRowTint,
+    hoverable: props.hoverable && !hasRowTint,
     class: [props.ui?.row, props.rowClass?.(row)],
   })
 }
@@ -437,23 +560,35 @@ function isRowDetailsOpen(row: Row) {
   return slots.expanded !== undefined && expandedRows.value.includes(findRowKey(row) as RowKey)
 }
 
-function resolveCellClass(columnLayout: ColumnLayout, row: Row) {
-  const { column } = columnLayout
-  const isFollowedByDetails = isRowDetailsOpen(row)
+function findMergedRowSpan(columnLayout: ColumnLayout, sectionItem: TableSectionItem<Row>) {
+  return sectionItem.mergedCells[columnLayout.key]?.rowSpan ?? 1
+}
 
-  if (typeof column?.cellClass !== 'function' && !isFollowedByDetails) return columnLayout.cellClass
+function resolveCellClass(columnLayout: ColumnLayout, sectionItem: TableSectionItem<Row>) {
+  const { column } = columnLayout
+  const { row } = sectionItem
+  const mergedCell = sectionItem.mergedCells[columnLayout.key]
+  const isMerged = (mergedCell?.rowSpan ?? 1) > 1
+  const isFollowedByDetails = isRowDetailsOpen(mergedCell?.lastRow ?? row)
+  const rowTint = columnLayout.cellVariants.isOpaque ? findRowTint(row) : 'none'
+
+  if (typeof column?.cellClass !== 'function' && !isFollowedByDetails && !isMerged && rowTint === 'none') {
+    return columnLayout.cellClass
+  }
 
   const rowCellClass = typeof column?.cellClass === 'function' ? column.cellClass(row) : column?.cellClass
 
   return tableSlots.value.cell({
     ...columnLayout.cellVariants,
     isFollowedByDetails,
+    isMerged,
+    rowTint,
     class: [props.ui?.cell, rowCellClass],
   })
 }
 
 function isTreeColumn(columnLayout: ColumnLayout) {
-  return isTreeTable.value && columnLayout.column !== undefined && columnLayout.column === resolvedColumns.value[0]
+  return isTreeTable.value && columnLayout.column !== undefined && columnLayout.column === displayedDataColumns.value[0]
 }
 
 function findDetailsRowId(row: Row) {
@@ -560,8 +695,8 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
 
 <template>
   <div :class="tableSlots.root({ class: [ui?.root, props.class] })">
-    <div :class="tableSlots.scroller({ class: ui?.scroller })">
-      <table :class="tableSlots.table({ class: ui?.table })" :aria-busy="loading || undefined">
+    <div :class="tableSlots.scroller({ class: ui?.scroller })" :style="maxHeight ? { maxHeight } : undefined">
+      <table ref="tableElement" :class="tableSlots.table({ class: ui?.table })" :aria-busy="loading || undefined">
         <caption v-if="caption || slots.caption" :class="tableSlots.caption({ class: ui?.caption })">
           <slot name="caption">{{ caption }}</slot>
         </caption>
@@ -572,7 +707,10 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
               v-for="columnLayout in columnLayouts"
               :key="columnLayout.key"
               scope="col"
-              :style="columnLayout.column?.width ? { width: columnLayout.column.width } : undefined"
+              :style="[
+                columnLayout.column?.width ? { width: columnLayout.column.width } : undefined,
+                pinnedColumnStyles[columnLayout.key],
+              ]"
               :aria-sort="
                 columnLayout.column && findSortEntry(columnLayout.column)?.priority === 1
                   ? findSortEntry(columnLayout.column)?.direction
@@ -581,6 +719,10 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
               :class="columnLayout.headerCellClass"
             >
               <span v-if="columnLayout.key === detailsColumnKey" class="sr-only">{{ detailsColumnLabel }}</span>
+
+              <span v-else-if="columnLayout.key === lineNumberColumnKey" class="sr-only">
+                {{ lineNumberColumnLabel }}
+              </span>
 
               <KCheckbox
                 v-else-if="columnLayout.key === selectionColumnKey"
@@ -683,7 +825,12 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
             :class="tableSlots.body({ class: ui?.body })"
           >
             <tr v-if="tableSection.group">
-              <th scope="rowgroup" :colspan="groupHeaderColumnSpan" :class="groupHeaderCellClass">
+              <th
+                scope="rowgroup"
+                :colspan="groupHeaderColumnSpan"
+                :style="pinnedColumnStyles[columnLayouts[0]?.key ?? '']"
+                :class="groupHeaderCellClass"
+              >
                 <span :class="tableSlots.groupHeader({ class: ui?.groupHeader })">
                   <KButton
                     :label="toggleGroupLabel(tableSection.group.label, tableSection.group.isCollapsed)"
@@ -705,6 +852,7 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
               <td
                 v-for="(columnLayout, totalColumnIndex) in groupTotalColumnLayouts"
                 :key="columnLayout.key"
+                :style="pinnedColumnStyles[columnLayout.key]"
                 :class="groupTotalCellClasses[totalColumnIndex]"
               >
                 <bdi>{{ formatGroupTotal(tableSection.group.rows, columnLayout.column) }}</bdi>
@@ -719,71 +867,79 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
                 @click="emitRowClick(sectionItem.row, $event)"
                 @dblclick="emitRowDoubleClick(sectionItem.row, $event)"
               >
-                <td
-                  v-for="columnLayout in columnLayouts"
-                  :key="columnLayout.key"
-                  :class="resolveCellClass(columnLayout, sectionItem.row)"
-                  @click="emitCellClick(sectionItem.row, columnLayout.column, $event)"
-                >
-                  <KCheckbox
-                    v-if="columnLayout.key === selectionColumnKey"
-                    :label="selectRowLabel(findRowLabel(sectionItem.row))"
-                    :model-value="isRowSelected(sectionItem.row)"
-                    :disabled="!isRowSelectable(sectionItem.row)"
-                    hide-label
-                    @update:model-value="(shouldSelect: boolean) => toggleRow(sectionItem.row, shouldSelect)"
-                  />
-
-                  <KButton
-                    v-else-if="columnLayout.key === detailsColumnKey"
-                    :label="
-                      toggleRowDetailsLabel(
-                        findRowLabel(sectionItem.row),
-                        isRowDetailsOpen(sectionItem.row),
-                      )
+                <template v-for="columnLayout in columnLayouts" :key="columnLayout.key">
+                  <td
+                    v-if="findMergedRowSpan(columnLayout, sectionItem) > 0"
+                    :rowspan="
+                      findMergedRowSpan(columnLayout, sectionItem) > 1
+                        ? findMergedRowSpan(columnLayout, sectionItem)
+                        : undefined
                     "
-                    :leading-icon="isRowDetailsOpen(sectionItem.row) ? ChevronDown : ChevronRight"
-                    :aria-expanded="isRowDetailsOpen(sectionItem.row)"
-                    :aria-controls="
-                      isRowDetailsOpen(sectionItem.row) ? findDetailsRowId(sectionItem.row) : undefined
-                    "
-                    :ui="{ leadingIcon: resolveToggleIconClass(!isRowDetailsOpen(sectionItem.row)) }"
-                    variant="ghost"
-                    color="gray"
-                    size="3xs"
-                    square
-                    @click="toggleRowDetails(sectionItem.row)"
-                  />
-
-                  <span
-                    v-else-if="columnLayout.column && isTreeColumn(columnLayout)"
-                    :class="tableSlots.treeCell({ class: ui?.treeCell })"
-                    :style="{ paddingInlineStart: `${sectionItem.displayRow.depth * 1.5}rem` }"
+                    :data-label="isStacked && columnLayout.column ? columnLayout.column.label : undefined"
+                    :style="pinnedColumnStyles[columnLayout.key]"
+                    :class="resolveCellClass(columnLayout, sectionItem)"
+                    @click="emitCellClick(sectionItem.row, columnLayout.column, $event)"
                   >
+                    <KCheckbox
+                      v-if="columnLayout.key === selectionColumnKey"
+                      :label="selectRowLabel(findRowLabel(sectionItem.row))"
+                      :model-value="isRowSelected(sectionItem.row)"
+                      :disabled="!isRowSelectable(sectionItem.row)"
+                      hide-label
+                      @update:model-value="(shouldSelect: boolean) => toggleRow(sectionItem.row, shouldSelect)"
+                    />
+
                     <KButton
-                      v-if="sectionItem.displayRow.hasChildren"
-                      :label="
-                        toggleRowChildrenLabel(findRowLabel(sectionItem.row), sectionItem.displayRow.isExpanded)
-                      "
-                      :leading-icon="sectionItem.displayRow.isExpanded ? ChevronDown : ChevronRight"
-                      :aria-expanded="sectionItem.displayRow.isExpanded"
-                      :ui="{ leadingIcon: resolveToggleIconClass(!sectionItem.displayRow.isExpanded) }"
+                      v-else-if="columnLayout.key === detailsColumnKey"
+                      :label="toggleRowDetailsLabel(findRowLabel(sectionItem.row), isRowDetailsOpen(sectionItem.row))"
+                      :leading-icon="isRowDetailsOpen(sectionItem.row) ? ChevronDown : ChevronRight"
+                      :aria-expanded="isRowDetailsOpen(sectionItem.row)"
+                      :aria-controls="isRowDetailsOpen(sectionItem.row) ? findDetailsRowId(sectionItem.row) : undefined"
+                      :ui="{ leadingIcon: resolveToggleIconClass(!isRowDetailsOpen(sectionItem.row)) }"
                       variant="ghost"
                       color="gray"
                       size="3xs"
                       square
-                      @click="toggleRowChildren(sectionItem.displayRow)"
+                      @click="toggleRowDetails(sectionItem.row)"
                     />
-                    <span v-else :class="tableSlots.treeSpacer({ class: ui?.treeSpacer })" />
-                    <TableCellContent :section-item="sectionItem" :column="columnLayout.column" />
-                  </span>
 
-                  <TableCellContent
-                    v-else-if="columnLayout.column"
-                    :section-item="sectionItem"
-                    :column="columnLayout.column"
-                  />
-                </td>
+                    <span
+                      v-else-if="columnLayout.key === lineNumberColumnKey"
+                      :class="tableSlots.lineNumber({ class: ui?.lineNumber })"
+                    >
+                      {{ lineNumberOffset + sectionItem.rowIndex + 1 }}
+                    </span>
+
+                    <span
+                      v-else-if="columnLayout.column && isTreeColumn(columnLayout)"
+                      :class="tableSlots.treeCell({ class: ui?.treeCell })"
+                      :style="{ paddingInlineStart: `${sectionItem.displayRow.depth * 1.5}rem` }"
+                    >
+                      <KButton
+                        v-if="sectionItem.displayRow.hasChildren"
+                        :label="
+                          toggleRowChildrenLabel(findRowLabel(sectionItem.row), sectionItem.displayRow.isExpanded)
+                        "
+                        :leading-icon="sectionItem.displayRow.isExpanded ? ChevronDown : ChevronRight"
+                        :aria-expanded="sectionItem.displayRow.isExpanded"
+                        :ui="{ leadingIcon: resolveToggleIconClass(!sectionItem.displayRow.isExpanded) }"
+                        variant="ghost"
+                        color="gray"
+                        size="3xs"
+                        square
+                        @click="toggleRowChildren(sectionItem.displayRow)"
+                      />
+                      <span v-else :class="tableSlots.treeSpacer({ class: ui?.treeSpacer })" />
+                      <TableCellContent :section-item="sectionItem" :column="columnLayout.column" />
+                    </span>
+
+                    <TableCellContent
+                      v-else-if="columnLayout.column"
+                      :section-item="sectionItem"
+                      :column="columnLayout.column"
+                    />
+                  </td>
+                </template>
               </tr>
 
               <tr v-else :id="findDetailsRowId(sectionItem.row)">
@@ -794,6 +950,32 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
             </template>
           </tbody>
         </template>
+
+        <tfoot v-if="showsFooter" :class="tableSlots.footer({ class: ui?.footer })">
+          <tr :class="tableSlots.footerRow({ class: ui?.footerRow })">
+            <td
+              v-for="columnLayout in columnLayouts"
+              :key="columnLayout.key"
+              :data-label="isStacked && hasFooterContent(columnLayout.column) ? columnLayout.column?.label : undefined"
+              :style="pinnedColumnStyles[columnLayout.key]"
+              :class="columnLayout.footerCellClass"
+            >
+              <template v-if="columnLayout.column">
+                <slot
+                  v-if="slots[`${columnLayout.key}-footer`]"
+                  :name="`${columnLayout.key}-footer`"
+                  :column="columnLayout.column"
+                  :rows="matchingRows"
+                  :value="footerValues[columnLayout.key]?.value"
+                  :formatted-value="footerValues[columnLayout.key]?.formattedValue ?? ''"
+                />
+                <bdi v-else-if="footerValues[columnLayout.key]">
+                  {{ footerValues[columnLayout.key]?.formattedValue }}
+                </bdi>
+              </template>
+            </td>
+          </tr>
+        </tfoot>
       </table>
 
       <div v-if="loading && !showsSkeletonRows" :class="tableSlots.loadingOverlay({ class: ui?.loadingOverlay })">

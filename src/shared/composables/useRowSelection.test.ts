@@ -68,3 +68,16 @@ describe('useRowSelection', () => {
     expect(selectedMerchants.value).toEqual([])
   })
 })
+
+describe('useRowSelection row keys', () => {
+  it('reads the row keys with a function', () => {
+    const selectedMerchants = ref<string[]>([])
+    const { toggleRow } = useRowSelection(pageTransactions, selectedMerchants, {
+      rowKey: (transaction) => transaction.merchant,
+    })
+
+    toggleRow(pageTransactions[1]!)
+
+    expect(selectedMerchants.value).toEqual(['Acme Corp'])
+  })
+})

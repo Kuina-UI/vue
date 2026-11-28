@@ -1,10 +1,18 @@
-import { computed, isRef, type MaybeRef, type MaybeRefOrGetter, toValue, watch } from 'vue'
-import type { TableColumn, TableColumnFilters, TableColumnTypes, TableSort } from '../types/table'
+import { computed, isRef, type MaybeRef, type MaybeRefOrGetter, toValue, unref, watch } from 'vue'
+import type {
+  TableColumn,
+  TableColumnFilters,
+  TableColumnTypes,
+  TableRowKey,
+  TableRowKeyReader,
+  TableSort,
+} from '../types/table'
 import { inferTableColumns } from '../utils/tableColumns'
 import {
   countTablePages,
   createRowQueryKey,
   filterTableRows,
+  pinTableRows,
   sliceTablePage,
   sortTableRows,
 } from '../utils/tableRows'
@@ -21,6 +29,8 @@ export interface TableRowsOptions<Row> {
   rowsPerPage?: MaybeRefOrGetter<number | undefined>
   serverSide?: MaybeRefOrGetter<boolean | undefined>
   childrenKey?: MaybeRefOrGetter<string | undefined>
+  rowKey?: MaybeRef<TableRowKeyReader<Row> | undefined>
+  pinnedRows?: MaybeRefOrGetter<TableRowKey[] | undefined>
 }
 
 /** Search, filter, sort and page rows, for a table or any list, back to page one when the query changes. */
@@ -49,7 +59,16 @@ export function useTableRows<Row>(rows: MaybeRefOrGetter<Row[]>, rowsOptions: Ta
   const sortedRows = computed(() => {
     if (isServerSide.value) return matchingRows.value
 
-    return sortTableRows(matchingRows.value, { ...columnSettings.value, sort: toValue(rowsOptions.sort) })
+    const rowsInSortOrder = sortTableRows(matchingRows.value, {
+      ...columnSettings.value,
+      sort: toValue(rowsOptions.sort),
+    })
+
+    return pinTableRows(
+      rowsInSortOrder,
+      toValue(rowsOptions.pinnedRows),
+      unref(rowsOptions.rowKey) ?? ('id' as TableRowKeyReader<Row>),
+    )
   })
 
   const matchingRowCount = computed(() => matchingRows.value.length)

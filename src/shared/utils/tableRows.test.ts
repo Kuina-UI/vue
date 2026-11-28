@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TableColumn } from '../types/table'
-import { countTablePages, filterTableRows, sliceTablePage, sortTableRows } from './tableRows'
+import { countTablePages, filterTableRows, pinTableRows, sliceTablePage, sortTableRows } from './tableRows'
 
 interface Transaction {
   id: string
@@ -75,7 +75,7 @@ describe('filterTableRows', () => {
     expect(filterTableRows(transactions, { ...filtering, columnFilters: { category: '', amount: [] } })).toHaveLength(5)
 
     const incomeColumns: TableColumn<Transaction>[] = [
-      { key: 'amount', filter: (amount, wantsIncome) => wantsIncome === (Number(amount) > 0) },
+      { key: 'amount', filter: (amount, wantsIncome) => wantsIncome === Number(amount) > 0 },
     ]
 
     const incomeFiltering = { columns: incomeColumns, columnFilters: { amount: true } }
@@ -133,5 +133,26 @@ describe('table pages', () => {
     expect(sliceTablePage(transactions, 1, undefined)).toBe(transactions)
     expect(countTablePages(5, 2)).toBe(3)
     expect(countTablePages(0, 25)).toBe(1)
+  })
+})
+
+describe('pinTableRows', () => {
+  it('moves the pinned rows to the top in the order of their keys and skips unknown keys', () => {
+    const pinnedRows = pinTableRows(transactions, ['txn-4', 'txn-9', 'txn-2', 'txn-4'], 'id')
+
+    expect(listMerchants(pinnedRows)).toEqual([
+      'Green Bowl',
+      'Acme Corp',
+      'Café Lumière',
+      'Streamly',
+      'Skyway Airlines',
+    ])
+  })
+
+  it('reads the keys with a function and returns the rows as they are without pinned keys', () => {
+    expect(pinTableRows(transactions, [], 'id')).toBe(transactions)
+    expect(listMerchants(pinTableRows(transactions, ['STREAMLY'], (row) => row.merchant.toUpperCase()))[0]).toBe(
+      'Streamly',
+    )
   })
 })

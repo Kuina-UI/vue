@@ -1,11 +1,11 @@
-import { computed, type MaybeRefOrGetter, type Ref, toValue } from 'vue'
+import { computed, type MaybeRef, type MaybeRefOrGetter, type Ref, toValue, unref } from 'vue'
 import type { TableRowKey, TableRowKeyReader } from '../types/table'
 import { readRowKey } from '../utils/tableColumns'
 
 export type RowSelectionState = 'none' | 'some' | 'all'
 
 export interface RowSelectionOptions<Row> {
-  rowKey?: MaybeRefOrGetter<TableRowKeyReader<Row> | undefined>
+  rowKey?: MaybeRef<TableRowKeyReader<Row> | undefined>
   isRowSelectable?: (row: Row) => boolean
 }
 
@@ -16,7 +16,7 @@ export function useRowSelection<Row, RowKey extends TableRowKey = TableRowKey>(
   selectionOptions: RowSelectionOptions<Row> = {},
 ) {
   function findRowKey(row: Row) {
-    return readRowKey(row, toValue(selectionOptions.rowKey) ?? ('id' as TableRowKeyReader<Row>)) as RowKey
+    return readRowKey(row, unref(selectionOptions.rowKey) ?? ('id' as TableRowKeyReader<Row>)) as RowKey
   }
 
   function isRowSelectable(row: Row) {

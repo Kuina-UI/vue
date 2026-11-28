@@ -64,12 +64,31 @@ function resolveDateFormatOptions(cellValue: unknown, formatOptions: TableFormat
   return dateFormatOptions
 }
 
+/** Merge the format options of a column into the defaults of its type, moving a default fraction digit bound that the column crosses. */
+function mergeNumberFormatOptions(
+  defaultFormatOptions: Intl.NumberFormatOptions,
+  columnFormatOptions: Intl.NumberFormatOptions = {},
+) {
+  const mergedFormatOptions = { ...defaultFormatOptions, ...columnFormatOptions }
+  const { minimumFractionDigits = 0, maximumFractionDigits } = mergedFormatOptions
+
+  if (maximumFractionDigits === undefined || minimumFractionDigits <= maximumFractionDigits) return mergedFormatOptions
+  if (columnFormatOptions.minimumFractionDigits === undefined) {
+    return { ...mergedFormatOptions, minimumFractionDigits: maximumFractionDigits }
+  }
+  if (columnFormatOptions.maximumFractionDigits === undefined) {
+    return { ...mergedFormatOptions, maximumFractionDigits: minimumFractionDigits }
+  }
+
+  return mergedFormatOptions
+}
+
 function createNumberColumnType(defaultFormatOptions: Intl.NumberFormatOptions): TableColumnType {
   return {
     align: 'end',
     tabularNumbers: true,
     format: (cellValue, { locale, formatOptions }: TableValueContext) =>
-      findNumberFormat(locale, { ...defaultFormatOptions, ...formatOptions }).format(Number(cellValue)),
+      findNumberFormat(locale, mergeNumberFormatOptions(defaultFormatOptions, formatOptions)).format(Number(cellValue)),
     compare: (firstValue, secondValue) => Number(firstValue) - Number(secondValue),
   }
 }

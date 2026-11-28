@@ -100,6 +100,26 @@ describe('formatCellValue', () => {
     expect(formatCellValue(coffeeTransaction, { key: 'isRecurring', type: 'boolean' })).toBe('No')
   })
 
+  it('moves the fraction digits of a type to fit the ones a column asks for', () => {
+    const wholeAmountColumn: TableColumn<Transaction> = {
+      key: 'amount',
+      type: 'decimal',
+      formatOptions: { style: 'currency', currency: 'USD', maximumFractionDigits: 0 },
+    }
+    const preciseAmountColumn: TableColumn<Transaction> = {
+      key: 'amount',
+      type: 'decimal',
+      formatOptions: { minimumFractionDigits: 3 },
+    }
+
+    expect(formatCellValue({ ...coffeeTransaction, amount: 2140.4 }, wholeAmountColumn, { locale: 'en-US' })).toBe(
+      '$2,140',
+    )
+    expect(formatCellValue({ ...coffeeTransaction, amount: 1.2345 }, preciseAmountColumn, { locale: 'en-US' })).toBe(
+      '1.235',
+    )
+  })
+
   it('lets a column format the value its own way, and leaves empty cells empty', () => {
     expect(formatCellValue(coffeeTransaction, { key: 'merchant', format: (merchant) => `${merchant}!` })).toBe(
       'Corner Coffee!',

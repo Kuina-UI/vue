@@ -522,3 +522,235 @@ describe('KTable pages with filters written in the template', () => {
     expect(page.value).toBe(1)
   })
 })
+
+describe('KTable layout', () => {
+  function mountLayoutTable(tableProps: Record<string, unknown> = {}, tableSlots: Partial<Slots> = {}) {
+    const page = ref(1)
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp({
+      render: () =>
+        h(
+          KTable as Component,
+          {
+            'columns': transactionColumns,
+            'rows': transactions,
+            'caption': 'Recent transactions',
+            'locale': 'en-US',
+            ...tableProps,
+            'page': page.value,
+            'onUpdate:page': (nextPage: number) => {
+              page.value = nextPage
+            },
+          },
+          tableSlots,
+        ),
+    })
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    return {
+      page,
+      appRoot,
+      readHeaderLabels: () =>
+        [...appRoot.querySelectorAll('thead th')].map((headerCell) => headerCell.textContent?.trim()),
+      findHeaderCell: (headerLabel: string) =>
+        [...appRoot.querySelectorAll('thead th')].find((headerCell) => headerCell.textContent?.trim() === headerLabel)!,
+      readFooterCells: () =>
+        [...appRoot.querySelectorAll('tfoot td')].map((footerCell) => footerCell.textContent?.trim()),
+      readFirstColumn: () =>
+        [...appRoot.querySelectorAll('tbody tr')].map((bodyRow) => bodyRow.querySelector('td')?.textContent?.trim()),
+    }
+  }
+
+  describe('hidden columns', () => {
+    it('leaves a hidden column out of the table but still searches it', async () => {
+      const { readHeaderLabels, readFirstColumn } = mountLayoutTable({
+        columns: [{ key: 'category', label: 'Category', hidden: true }, ...transactionColumns],
+        searchQuery: 'salary',
+      })
+      await flushVueUpdates()
+
+      expect(readHeaderLabels()).toEqual(['Merchant', 'Date', 'Amount'])
+      expect(readFirstColumn()).toEqual(['Acme Corp'])
+    })
+  })
+
+  describe('pinned columns', () => {
+    const pinnedColumns: TableColumn<Transaction>[] = [
+      { key: 'merchant', label: 'Merchant' },
+      { key: 'amount', label: 'Amount', type: 'decimal', pinned: 'end' },
+      { key: 'date', label: 'Date', type: 'date', pinned: 'start' },
+    ]
+
+    it('moves pinned columns to their edge and sticks them there', () => {
+      const { readHeaderLabels, findHeaderCell } = mountLayoutTable({ columns: pinnedColumns })
+
+      expect(readHeaderLabels()).toEqual(['Date', 'Merchant', 'Amount'])
+      expect(findHeaderCell('Date').className).toContain('sticky')
+      expect(findHeaderCell('Date').className).toContain('start-0')
+      expect(findHeaderCell('Date').className).toContain('border-e')
+      expect(findHeaderCell('Amount').className).toContain('end-0')
+      expect(findHeaderCell('Amount').className).toContain('border-s')
+      expect(findHeaderCell('Merchant').className).not.toContain('sticky')
+    })
+
+    it('pins the selection column with the first column and places it after the measured width', async () => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 24))
+      const { appRoot, findHeaderCell } = mountLayoutTable({ columns: pinnedColumns, selectable: true })
+      await flushVueUpdates()
+
+      const selectionHeaderCell = appRoot.querySelector('thead th')!
+
+      expect(selectionHeaderCell.className).toContain('start-0')
+      expect(selectionHeaderCell.className).not.toContain('border-e')
+      expect(findHeaderCell('Date').getAttribute('style')).toContain('inset-inline-start: 40px')
+    })
+
+    it('tints the pinned cells of a selected row like the rest of the row', () => {
+      const { appRoot } = mountLayoutTable({ columns: pinnedColumns, selectable: true, selectedRows: ['txn-1'] })
+      const [selectedRow, otherRow] = [...appRoot.querySelectorAll('tbody tr')]
+      const pinnedDateCell = (bodyRow: Element | undefined) => bodyRow?.querySelectorAll('td')[1]
+
+      expect(pinnedDateCell(selectedRow)?.className).toContain('light:inset-ring-stone-950/5')
+      expect(pinnedDateCell(otherRow)?.className).not.toContain('light:inset-ring-stone-950/5')
+    })
+
+    it('gives the selection priority over stripes and hover, like the template', () => {
+      const { appRoot } = mountLayoutTable({
+        selectable: true,
+        striped: true,
+        hoverable: true,
+        selectedRows: ['txn-2'],
+      })
+      const [firstRow, selectedRow] = [...appRoot.querySelectorAll('tbody tr')]
+
+      expect(selectedRow?.className).toContain('light:bg-stone-950/5')
+      expect(selectedRow?.className).not.toContain('even:')
+      expect(selectedRow?.className).not.toContain('hover:')
+      expect(firstRow?.className).toContain('hover:')
+    })
+  })
+
+  describe('sticky header and footer', () => {
+    it('sticks the header and the footer inside a scroll area of the asked height', () => {
+      const { appRoot, findHeaderCell } = mountLayoutTable({
+        columns: [
+          { key: 'merchant', label: 'Merchant', footer: 'Total', pinned: 'start' },
+          ...transactionColumns.slice(1),
+        ],
+        sticky: true,
+        maxHeight: '16rem',
+      })
+
+      expect(appRoot.querySelector('table')?.parentElement?.getAttribute('style')).toContain('max-height: 16rem')
+      expect(findHeaderCell('Date').className).toContain('top-0')
+      expect(findHeaderCell('Date').className).toContain('bg-widget')
+      expect(findHeaderCell('Merchant').className).toContain('z-3')
+      expect(appRoot.querySelector('tfoot td')?.className).toContain('bottom-0')
+    })
+  })
+
+  describe('footer', () => {
+    const sumAmounts = (footerRows: Transaction[]) =>
+      footerRows.reduce((amountTotal, footerRow) => amountTotal + footerRow.amount, 0)
+
+    it('writes text as it is and formats values computed from every matching row', () => {
+      const { readFooterCells } = mountLayoutTable({
+        columns: [
+          { key: 'merchant', label: 'Merchant', footer: 'Total' },
+          { key: 'date', label: 'Date', type: 'date' },
+          {
+            key: 'amount',
+            label: 'Amount',
+            type: 'decimal',
+            formatOptions: { style: 'currency', currency: 'USD' },
+            footer: sumAmounts,
+          },
+        ],
+        rowsPerPage: 2,
+      })
+
+      expect(readFooterCells()).toEqual(['Total', '', '$4,815.84'])
+    })
+
+    it('renders a footer slot named after the column key with the matching rows', () => {
+      const { readFooterCells } = mountLayoutTable(
+        { searchQuery: 'coffee' },
+        { 'merchant-footer': ({ rows }: { rows: Transaction[] }) => [h('span', `${rows.length} transaction`)] },
+      )
+
+      expect(readFooterCells()).toEqual(['1 transaction', '', ''])
+    })
+  })
+
+  describe('merged cells', () => {
+    const subscriptions = [
+      { id: 'streamly', category: 'Entertainment', service: 'Streamly' },
+      { id: 'cineflix', category: 'Entertainment', service: 'Cineflix' },
+      { id: 'cloudbox', category: 'Storage', service: 'CloudBox' },
+    ]
+    const subscriptionColumns = [
+      { key: 'category', label: 'Category', mergeRepeated: true },
+      { key: 'service', label: 'Service' },
+    ]
+
+    it('shows a repeated value once, across the rows that share it', () => {
+      const { appRoot } = mountLayoutTable({ columns: subscriptionColumns, rows: subscriptions })
+      const [firstRow, secondRow, thirdRow] = [...appRoot.querySelectorAll('tbody tr')]
+
+      expect(firstRow?.querySelector('td')?.getAttribute('rowspan')).toBe('2')
+      expect(firstRow?.querySelector('td')?.className).toContain('align-top')
+      expect(secondRow?.querySelectorAll('td')).toHaveLength(1)
+      expect(thirdRow?.querySelector('td')?.textContent?.trim()).toBe('Storage')
+    })
+
+    it('stops merging at a row whose details are open', () => {
+      const { appRoot } = mountLayoutTable(
+        { columns: subscriptionColumns, rows: subscriptions, expandedRows: ['streamly'] },
+        { expanded: () => [h('p', 'Details')] },
+      )
+
+      expect(appRoot.querySelector('tbody td[rowspan]')).toBeNull()
+    })
+  })
+
+  describe('line numbers', () => {
+    it('numbers the rows from the first row of the current page', async () => {
+      const { page, appRoot, readHeaderLabels } = mountLayoutTable({ lineNumbers: true, rowsPerPage: 2 })
+
+      expect(readHeaderLabels()[0]).toBe('Row')
+      expect(appRoot.querySelector('thead th span')?.className).toContain('sr-only')
+
+      page.value = 2
+      await flushVueUpdates()
+
+      const lineNumbers = [...appRoot.querySelectorAll('tbody tr')].map((bodyRow) =>
+        bodyRow.querySelector('td')?.textContent?.trim(),
+      )
+
+      expect(lineNumbers).toEqual(['3', '4'])
+    })
+  })
+
+  describe('pinned rows', () => {
+    it('keeps pinned rows on top, in the order of their keys, whatever the sort', () => {
+      const { readFirstColumn } = mountLayoutTable({
+        pinnedRows: ['txn-3', 'txn-1'],
+        sort: [{ key: 'amount', direction: 'descending' }],
+      })
+
+      expect(readFirstColumn()).toEqual(['Streamly', 'Corner Coffee', 'Acme Corp', 'Café Lumière'])
+    })
+  })
+
+  describe('stacked on small screens', () => {
+    it('labels each cell with its column for the stacked layout', () => {
+      const { appRoot } = mountLayoutTable({ responsive: 'stack' })
+
+      expect(appRoot.querySelector('table')?.className).toContain('max-sm:block')
+      expect(appRoot.querySelector('tbody td')?.getAttribute('data-label')).toBe('Merchant')
+    })
+  })
+})

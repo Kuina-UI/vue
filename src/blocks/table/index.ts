@@ -3,6 +3,7 @@ export type {
   TableCellClickPayload,
   TableCellSlotProps,
   TableExpandedSlotProps,
+  TableFooterSlotProps,
   TableHeaderSlotProps,
   TableProps,
   TableSlots,

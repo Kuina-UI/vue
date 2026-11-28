@@ -80,6 +80,21 @@ describe('useTableRows', () => {
     expect(page.value).toBe(3)
   })
 
+  it('puts pinned rows first, before the sort, and counts them in the first page', () => {
+    const { visibleRows, matchingRowCount } = runInScope(() =>
+      useTableRows(transactions, {
+        columns: transactionColumns,
+        sort: [{ key: 'amount', direction: 'ascending' }],
+        pinnedRows: ['txn-2'],
+        rowKey: (transaction) => transaction.id,
+        rowsPerPage: 2,
+      }),
+    )
+
+    expect(visibleRows.value.map((transaction) => transaction.merchant)).toEqual(['Acme Corp', 'Skyway Airlines'])
+    expect(matchingRowCount.value).toBe(5)
+  })
+
   it('leaves server rows as they come, and builds columns when none are given', () => {
     const { visibleRows, resolvedColumns } = runInScope(() =>
       useTableRows(transactions, { searchQuery: 'nothing matches', rowsPerPage: 2, serverSide: true }),
