@@ -30,9 +30,9 @@ export interface TextFieldProps {
 
 <script setup lang="ts">
 import { CircleAlert } from 'lucide-vue-next'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'
-import { useMask } from '../../shared/composables/useMask'
+import { useMaskedFieldModel } from '../../shared/composables/useMaskedFieldModel'
 import { textFieldTheme } from './text-field.theme'
 
 defineOptions({ inheritAttrs: false })
@@ -53,24 +53,7 @@ const emit = defineEmits<{
 const fieldValue = defineModel<string>()
 const unmaskedFieldValue = defineModel<string>('unmasked')
 
-const { maskedValue, unmaskedValue, setMaskedValue, applyMaskOnInput } = useMask(
-  () => props.mask ?? '',
-  fieldValue.value ?? unmaskedFieldValue.value ?? '',
-)
-
-watch(fieldValue, (nextFieldValue) => {
-  if (props.mask && nextFieldValue !== maskedValue.value) setMaskedValue(nextFieldValue ?? '')
-})
-
-watch(unmaskedFieldValue, (nextUnmaskedValue) => {
-  if (props.mask && nextUnmaskedValue !== unmaskedValue.value) setMaskedValue(nextUnmaskedValue ?? '')
-})
-
-function updateMaskedFieldValue(inputEvent: Event) {
-  applyMaskOnInput(inputEvent)
-  fieldValue.value = maskedValue.value
-  unmaskedFieldValue.value = unmaskedValue.value
-}
+const { maskedValue, updateMaskedFieldValue } = useMaskedFieldModel(() => props.mask, fieldValue, unmaskedFieldValue)
 
 const { fieldId, hintId, errorMessageId, isInvalid, describingElementId } = useFieldDescription(props)
 
