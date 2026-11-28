@@ -1,6 +1,5 @@
 import { addComponent, addImports, addVitePlugin, defineNuxtModule } from '@nuxt/kit'
 import tailwindcss from '@tailwindcss/vite'
-import * as kuinaLibrary from './index'
 
 export default defineNuxtModule({
   meta: {
@@ -8,8 +7,10 @@ export default defineNuxtModule({
     configKey: 'kuina',
     compatibility: { nuxt: '>=4.0.0' },
   },
-  setup() {
+  async setup() {
     addVitePlugin(tailwindcss())
+
+    const kuinaLibrary = await import('./index')
 
     const kuinaComponentNames = Object.keys(kuinaLibrary).filter((exportName) => exportName.startsWith('K'))
 

@@ -12,20 +12,20 @@ vi.mock('@nuxt/kit', () => ({
 
 vi.mock('@tailwindcss/vite', () => ({ default: () => 'tailwind-vite-plugin' }))
 
-function setUpKuinaModule() {
-  const moduleDefinition = kuinaNuxtModule as unknown as { setup: () => void }
-  moduleDefinition.setup()
+async function setUpKuinaModule() {
+  const moduleDefinition = kuinaNuxtModule as unknown as { setup: () => Promise<void> }
+  await moduleDefinition.setup()
 }
 
 describe('Kuina Nuxt module', () => {
-  it('adds the Tailwind CSS Vite plugin', () => {
-    setUpKuinaModule()
+  it('adds the Tailwind CSS Vite plugin', async () => {
+    await setUpKuinaModule()
 
     expect(addVitePlugin).toHaveBeenCalledWith('tailwind-vite-plugin')
   })
 
-  it('registers every Kuina component from the package', () => {
-    setUpKuinaModule()
+  it('registers every Kuina component from the package', async () => {
+    await setUpKuinaModule()
 
     const kuinaComponentNames = Object.keys(kuinaLibrary).filter((exportName) => exportName.startsWith('K'))
 
@@ -39,8 +39,8 @@ describe('Kuina Nuxt module', () => {
     }
   })
 
-  it('auto-imports every Kuina composable and define helper from the package', () => {
-    setUpKuinaModule()
+  it('auto-imports every Kuina composable and define helper from the package', async () => {
+    await setUpKuinaModule()
 
     expect(addImports).toHaveBeenCalledWith([
       { name: 'useMask', from: '@kuina-ui/vue' },
