@@ -3,7 +3,6 @@ import {
   collectSelectOptions,
   filterSelectEntries,
   isResolvedSelectGroup,
-  readOptionField,
   resolveSelectEntries,
   type SelectOptionFieldKeys,
 } from './selectOptions'
@@ -14,16 +13,6 @@ const defaultFieldKeys: SelectOptionFieldKeys = {
   descriptionKey: 'description',
   avatarKey: 'avatar',
 }
-
-describe('readOptionField', () => {
-  it('reads nested fields with a dotted path', () => {
-    expect(readOptionField({ profile: { email: 'avery@example.com' } }, 'profile.email')).toBe('avery@example.com')
-  })
-
-  it('returns undefined when a step of the path is missing', () => {
-    expect(readOptionField({ profile: null }, 'profile.email')).toBeUndefined()
-  })
-})
 
 describe('resolveSelectEntries', () => {
   it('uses a string option as both its value and its label', () => {

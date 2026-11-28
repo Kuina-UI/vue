@@ -1,0 +1,74 @@
+import { computed, isRef, type MaybeRef, type MaybeRefOrGetter, toValue, watch } from 'vue'
+import type { TableColumn, TableColumnFilters, TableColumnTypes, TableSort } from '../types/table'
+import { inferTableColumns } from '../utils/tableColumns'
+import { countTablePages, filterTableRows, sliceTablePage, sortTableRows } from '../utils/tableRows'
+
+export interface TableRowsOptions<Row> {
+  columns?: MaybeRefOrGetter<TableColumn<Row>[] | undefined>
+  columnTypes?: MaybeRefOrGetter<TableColumnTypes | undefined>
+  locale?: MaybeRefOrGetter<string | undefined>
+  searchQuery?: MaybeRefOrGetter<string | undefined>
+  searchMatcher?: (row: Row, searchQuery: string) => boolean
+  columnFilters?: MaybeRefOrGetter<TableColumnFilters | undefined>
+  sort?: MaybeRefOrGetter<TableSort | undefined>
+  page?: MaybeRef<number>
+  rowsPerPage?: MaybeRefOrGetter<number | undefined>
+  serverSide?: MaybeRefOrGetter<boolean | undefined>
+}
+
+/** Search, filter, sort and page rows, for a table or any list, back to page one when the query changes. */
+export function useTableRows<Row>(rows: MaybeRefOrGetter<Row[]>, rowsOptions: TableRowsOptions<Row> = {}) {
+  const resolvedColumns = computed(() => toValue(rowsOptions.columns) ?? inferTableColumns(toValue(rows)))
+  const isServerSide = computed(() => Boolean(toValue(rowsOptions.serverSide)))
+
+  const columnSettings = computed(() => ({
+    columns: resolvedColumns.value,
+    columnTypes: toValue(rowsOptions.columnTypes),
+    locale: toValue(rowsOptions.locale),
+  }))
+
+  const matchingRows = computed(() => {
+    if (isServerSide.value) return toValue(rows)
+
+    return filterTableRows(toValue(rows), {
+      ...columnSettings.value,
+      searchQuery: toValue(rowsOptions.searchQuery),
+      searchMatcher: rowsOptions.searchMatcher,
+      columnFilters: toValue(rowsOptions.columnFilters),
+    })
+  })
+
+  const sortedRows = computed(() => {
+    if (isServerSide.value) return matchingRows.value
+
+    return sortTableRows(matchingRows.value, { ...columnSettings.value, sort: toValue(rowsOptions.sort) })
+  })
+
+  const matchingRowCount = computed(() => matchingRows.value.length)
+
+  const pageCount = computed(() => countTablePages(matchingRowCount.value, toValue(rowsOptions.rowsPerPage)))
+
+  const visibleRows = computed(() => {
+    if (isServerSide.value) return sortedRows.value
+
+    return sliceTablePage(sortedRows.value, toValue(rowsOptions.page) ?? 1, toValue(rowsOptions.rowsPerPage))
+  })
+
+  const pageRef = rowsOptions.page
+
+  if (isRef(pageRef)) {
+    watch(
+      () => [toValue(rowsOptions.searchQuery), toValue(rowsOptions.columnFilters), toValue(rowsOptions.sort)],
+      () => {
+        pageRef.value = 1
+      },
+      { deep: true },
+    )
+
+    watch(pageCount, (currentPageCount) => {
+      if (!isServerSide.value && pageRef.value > currentPageCount) pageRef.value = currentPageCount
+    })
+  }
+
+  return { resolvedColumns, matchingRows, sortedRows, visibleRows, matchingRowCount, pageCount }
+}

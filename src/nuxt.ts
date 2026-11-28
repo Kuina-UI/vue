@@ -17,8 +17,8 @@ export default defineNuxtModule({
       addComponent({ name: kuinaComponentName, export: kuinaComponentName, filePath: '@kuina-ui/vue' })
     }
 
-    const kuinaComposableNames = Object.keys(kuinaLibrary).filter((exportName) => exportName.startsWith('use'))
+    const kuinaHelperNames = Object.keys(kuinaLibrary).filter((exportName) => /^(use|define)[A-Z]/.test(exportName))
 
-    addImports(kuinaComposableNames.map((kuinaComposableName) => ({ name: kuinaComposableName, from: '@kuina-ui/vue' })))
+    addImports(kuinaHelperNames.map((kuinaHelperName) => ({ name: kuinaHelperName, from: '@kuina-ui/vue' })))
   },
 })

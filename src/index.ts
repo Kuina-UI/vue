@@ -79,8 +79,12 @@ export type { TextLinkProps } from './elements/text-link'
 export { KTooltip } from './elements/tooltip'
 export type { TooltipProps, TooltipSlots } from './elements/tooltip'
 export { useMask } from './shared/composables/useMask'
+export { useRowSelection } from './shared/composables/useRowSelection'
+export type { RowSelectionOptions, RowSelectionState } from './shared/composables/useRowSelection'
 export { useShortcuts } from './shared/composables/useShortcuts'
 export type { ShortcutListenerOptions } from './shared/composables/useShortcuts'
+export { useTableRows } from './shared/composables/useTableRows'
+export type { TableRowsOptions } from './shared/composables/useTableRows'
 export type {
   KeyCombination,
   ShortcutBinding,
@@ -95,4 +99,22 @@ export type {
 export type { DateOrDateRange, Weekday } from './shared/types/calendar'
 export type { FloatingAnchor, FloatingPoint, VirtualFloatingAnchor } from './shared/types/floating-position'
 export type { MaskOptions, MaskResult, MaskSettings, MaskToken, MaskTokens } from './shared/types/mask'
+export type {
+  BuiltInTableColumnTypeName,
+  TableCellAlign,
+  TableColumn,
+  TableColumnFilters,
+  TableColumnType,
+  TableColumnTypes,
+  TableFormatOptions,
+  TableRowKey,
+  TableRowKeyReader,
+  TableSort,
+  TableSortDirection,
+  TableSortEntry,
+  TableValueContext,
+} from './shared/types/table'
+export type { ValuePath } from './shared/types/value-path'
 export { createMask } from './shared/utils/createMask'
+export { defineTableColumns } from './shared/utils/tableColumns'
+export { defineTableColumnTypes } from './shared/utils/tableColumnTypes'

@@ -1,4 +1,6 @@
 import type { AvatarProps } from '../../elements/avatar'
+import { normalizeSearchText } from '../../shared/utils/normalizeSearchText'
+import { readValueAtPath } from '../../shared/utils/readValueAtPath'
 
 export type SelectOptionAvatar = Pick<AvatarProps, 'imageUrl' | 'initials' | 'icon' | 'color' | 'variant' | 'pill'>
 
@@ -53,14 +55,6 @@ export function isResolvedSelectGroup<SourceOption>(
   return 'groupLabel' in resolvedEntry
 }
 
-/** Read a field of an option, following dotted paths such as "profile.name". */
-export function readOptionField(sourceOption: unknown, fieldPath: string) {
-  return fieldPath.split('.').reduce<unknown>((fieldOwner, fieldName) => {
-    if (typeof fieldOwner !== 'object' || fieldOwner === null) return undefined
-    return Reflect.get(fieldOwner, fieldName)
-  }, sourceOption)
-}
-
 const selectOptionAvatarFieldNames = ['imageUrl', 'initials', 'icon', 'color', 'variant', 'pill'] as const
 
 function resolveOptionAvatar(avatarField: unknown): SelectOptionAvatar | undefined {
@@ -83,15 +77,15 @@ function resolveSelectOption<SourceOption>(
     return { optionId, value: sourceOption, label: String(sourceOption), disabled: false, sourceOption }
   }
 
-  const description = readOptionField(sourceOption, fieldKeys.descriptionKey)
+  const description = readValueAtPath(sourceOption, fieldKeys.descriptionKey)
 
   return {
     optionId,
-    value: readOptionField(sourceOption, fieldKeys.valueKey),
-    label: String(readOptionField(sourceOption, fieldKeys.labelKey) ?? ''),
+    value: readValueAtPath(sourceOption, fieldKeys.valueKey),
+    label: String(readValueAtPath(sourceOption, fieldKeys.labelKey) ?? ''),
     description: description === undefined || description === null ? undefined : String(description),
-    disabled: Boolean(readOptionField(sourceOption, 'disabled')),
-    avatar: resolveOptionAvatar(readOptionField(sourceOption, fieldKeys.avatarKey)),
+    disabled: Boolean(readValueAtPath(sourceOption, 'disabled')),
+    avatar: resolveOptionAvatar(readValueAtPath(sourceOption, fieldKeys.avatarKey)),
     sourceOption,
   }
 }
@@ -117,12 +111,12 @@ export function resolveSelectEntries<SourceOption>(
 
 /** Keep the options whose label contains the search query, and drop the groups left empty. */
 export function filterSelectEntries<SourceOption>(resolvedEntries: ResolvedSelectEntry<SourceOption>[], searchQuery: string) {
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase()
+  const normalizedQuery = normalizeSearchText(searchQuery)
 
   if (!normalizedQuery) return resolvedEntries
 
   const matchesQuery = (resolvedOption: ResolvedSelectOption<SourceOption>) =>
-    resolvedOption.label.toLocaleLowerCase().includes(normalizedQuery)
+    normalizeSearchText(resolvedOption.label).includes(normalizedQuery)
 
   return resolvedEntries.flatMap<ResolvedSelectEntry<SourceOption>>((resolvedEntry) => {
     if (!isResolvedSelectGroup(resolvedEntry)) return matchesQuery(resolvedEntry) ? [resolvedEntry] : []

@@ -39,12 +39,16 @@ describe('Kuina Nuxt module', () => {
     }
   })
 
-  it('auto-imports every Kuina composable from the package', () => {
+  it('auto-imports every Kuina composable and define helper from the package', () => {
     setUpKuinaModule()
 
     expect(addImports).toHaveBeenCalledWith([
       { name: 'useMask', from: '@kuina-ui/vue' },
+      { name: 'useRowSelection', from: '@kuina-ui/vue' },
       { name: 'useShortcuts', from: '@kuina-ui/vue' },
+      { name: 'useTableRows', from: '@kuina-ui/vue' },
+      { name: 'defineTableColumns', from: '@kuina-ui/vue' },
+      { name: 'defineTableColumnTypes', from: '@kuina-ui/vue' },
     ])
   })
 })
