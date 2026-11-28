@@ -1,3 +1,4 @@
+import type { ClassNameValue } from '../utils/tv'
 import type { ValuePath } from './value-path'
 
 export type TableCellAlign = 'start' | 'center' | 'end'
@@ -48,7 +49,16 @@ export interface TableColumn<Row = Record<string, unknown>> {
   firstSortDirection?: TableSortDirection
   searchable?: boolean
   filter?: (cellValue: unknown, filterValue: unknown, row: Row) => boolean
+  hint?: string
+  width?: string
+  maxWidth?: string
+  hideLabel?: boolean
+  wrap?: boolean
+  headerClass?: ClassNameValue
+  cellClass?: ClassNameValue | ((row: Row) => ClassNameValue)
 }
+
+export type TableRowColor = 'success' | 'warning' | 'danger' | 'info'
 
 export interface TableColumnSettings {
   columnTypes?: TableColumnTypes

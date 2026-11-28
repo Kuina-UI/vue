@@ -2,7 +2,7 @@ declare const process: { env: Record<string, string | undefined> }
 
 const warnedMessages = new Set<string>()
 
-function isDevelopmentBuild() {
+export function isDevelopmentBuild() {
   try {
     return process.env.NODE_ENV !== 'production'
   } catch {

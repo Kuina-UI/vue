@@ -1,3 +1,11 @@
+export { KTable } from './blocks/table'
+export type {
+  TableCellClickPayload,
+  TableCellSlotProps,
+  TableHeaderSlotProps,
+  TableProps,
+  TableSlots,
+} from './blocks/table'
 export { KAlert } from './components/alert'
 export type { AlertProps } from './components/alert'
 export { KAvatarGroup } from './components/avatar-group'
@@ -108,6 +116,7 @@ export type {
   TableColumnTypes,
   TableFormatOptions,
   TableRowKey,
+  TableRowColor,
   TableRowKeyReader,
   TableSort,
   TableSortDirection,
