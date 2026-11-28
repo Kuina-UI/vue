@@ -434,6 +434,12 @@ describe('KMenu', () => {
       expect(outsideElement.isConnected).toBe(true)
     })
 
+    it('keeps a menu with no trigger out of the page flow', () => {
+      mountMenu({ anchor: { x: 0, y: 0 } })
+
+      expect(document.body.firstElementChild?.firstElementChild?.className).toContain('absolute')
+    })
+
     it('keeps a custom trigger when an anchor is given', () => {
       const { findTrigger } = mountMenu(
         { anchor: { x: 0, y: 0 } },

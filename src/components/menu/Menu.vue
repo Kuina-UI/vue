@@ -111,7 +111,9 @@ const menuSettings = computed(() => ({
   flip: props.flip,
 }))
 
-const menuRootClass = computed(() => menuTheme().root({ class: [props.ui?.root, props.class] }))
+const menuRootClass = computed(() =>
+  menuTheme({ hasTrigger: rendersTrigger.value }).root({ class: [props.ui?.root, props.class] }),
+)
 
 function findTriggerFocusTarget() {
   return menuRoot.value?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')

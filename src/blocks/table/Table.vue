@@ -8,6 +8,7 @@ import type {
   TableRowKeyReader,
   TableSortDirection,
 } from '../../shared/types/table'
+import type { MenuEntry } from '../../components/menu'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { TableSlotName, TableThemeVariants } from './table.theme'
 
@@ -28,9 +29,13 @@ export interface TableProps<Row> {
   groupLabel?: (groupValue: unknown, groupRows: Row[]) => string
   childrenKey?: string
   pinnedRows?: TableRowKey[]
+  reorderable?: boolean
+  rowMenu?: (row: Row) => MenuEntry[]
+  virtualize?: boolean
   selectable?: boolean
   isRowSelectable?: (row: Row) => boolean
   loading?: boolean
+  loadingMore?: boolean
   loadingRowCount?: number
   emptyText?: string
   variant?: TableThemeVariants['variant']
@@ -53,6 +58,13 @@ export interface TableProps<Row> {
   loadingLabel?: string
   detailsColumnLabel?: string
   lineNumberColumnLabel?: string
+  reorderColumnLabel?: string
+  reorderRowLabel?: (rowLabel: string) => string
+  reorderHint?: string
+  rowMovedAnnouncement?: (rowLabel: string, position: number, rowCount: number) => string
+  rowMenuLabel?: (rowLabel: string) => string
+  rowPreviewLabel?: (rowLabel: string) => string
+  loadingMoreLabel?: string
   toggleRowDetailsLabel?: (rowLabel: string, isExpanded: boolean) => string
   toggleRowChildrenLabel?: (rowLabel: string, isExpanded: boolean) => string
   toggleGroupLabel?: (groupLabel: string, isCollapsed: boolean) => string
@@ -91,10 +103,22 @@ export interface TableFooterSlotProps<Row> {
   formattedValue: string
 }
 
+export interface TableRowPreviewSlotProps<Row> {
+  row: Row
+}
+
+export interface TableReorderPayload<Row> {
+  row: Row
+  fromIndex: number
+  toIndex: number
+  rows: Row[]
+}
+
 export type TableSlots<Row> = {
-  caption?: () => unknown
-  empty?: () => unknown
-  expanded?: (expandedSlotProps: TableExpandedSlotProps<Row>) => unknown
+  'caption'?: () => unknown
+  'empty'?: () => unknown
+  'expanded'?: (expandedSlotProps: TableExpandedSlotProps<Row>) => unknown
+  'row-preview'?: (rowPreviewSlotProps: TableRowPreviewSlotProps<Row>) => unknown
 } & {
   [cellSlotName: `${string}-cell`]: ((cellSlotProps: TableCellSlotProps<Row>) => unknown) | undefined
 } & {
@@ -105,14 +129,17 @@ export type TableSlots<Row> = {
 </script>
 
 <script setup lang="ts" generic="Row, RowKey extends TableRowKey = TableRowKey">
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Minus } from 'lucide-vue-next'
-import { computed, type FunctionalComponent, h, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, GripVertical, Minus } from 'lucide-vue-next'
+import { computed, type FunctionalComponent, h, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { KMenu } from '../../components/menu'
 import { KButton } from '../../elements/button'
 import { KCheckbox } from '../../elements/checkbox'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
+import { KPopover } from '../../elements/popover'
 import { KTooltip } from '../../elements/tooltip'
 import { useRowSelection } from '../../shared/composables/useRowSelection'
 import { useTableRows } from '../../shared/composables/useTableRows'
+import type { FloatingPoint } from '../../shared/types/floating-position'
 import type { TableColumnPinning, TableSort } from '../../shared/types/table'
 import {
   formatCellValue,
@@ -129,8 +156,11 @@ import { toggleColumnSort } from '../../shared/utils/toggleColumnSort'
 import { isDevelopmentBuild, warnInDevelopment } from '../../shared/utils/warnInDevelopment'
 import { tableTheme } from './table.theme'
 import TableCellText from './TableCellText.vue'
+import { useLoadMoreTrigger } from './useLoadMoreTrigger'
 import { usePinnedColumnOffsets } from './usePinnedColumnOffsets'
-import { type TableSectionItem, useTableSections } from './useTableSections'
+import { useRowReorder } from './useRowReorder'
+import { useRowVirtualizer } from './useRowVirtualizer'
+import { type TableSection, type TableSectionItem, useTableSections } from './useTableSections'
 
 const props = withDefaults(defineProps<TableProps<Row>>(), {
   rows: () => [],
@@ -147,6 +177,14 @@ const props = withDefaults(defineProps<TableProps<Row>>(), {
   loadingLabel: 'Loading',
   detailsColumnLabel: 'Details',
   lineNumberColumnLabel: 'Row',
+  reorderColumnLabel: 'Reorder',
+  reorderRowLabel: (rowLabel: string) => `Reorder ${rowLabel}`,
+  reorderHint: 'Use the up and down arrow keys to move the row.',
+  rowMovedAnnouncement: (rowLabel: string, position: number, rowCount: number) =>
+    `${rowLabel} moved to position ${position} of ${rowCount}`,
+  rowMenuLabel: (rowLabel: string) => `Actions for ${rowLabel}`,
+  rowPreviewLabel: (rowLabel: string) => `Details of ${rowLabel}`,
+  loadingMoreLabel: 'Loading more…',
   toggleRowDetailsLabel: (rowLabel: string, isExpanded: boolean) =>
     `${isExpanded ? 'Hide' : 'Show'} details for ${rowLabel}`,
   toggleRowChildrenLabel: (rowLabel: string, isExpanded: boolean) =>
@@ -156,9 +194,12 @@ const props = withDefaults(defineProps<TableProps<Row>>(), {
 })
 
 const emit = defineEmits<{
-  rowClick: [row: Row, clickEvent: MouseEvent]
-  rowDblclick: [row: Row, clickEvent: MouseEvent]
-  cellClick: [cellClickPayload: TableCellClickPayload<Row>, clickEvent: MouseEvent]
+  'rowClick': [row: Row, clickEvent: MouseEvent]
+  'rowDblclick': [row: Row, clickEvent: MouseEvent]
+  'cellClick': [cellClickPayload: TableCellClickPayload<Row>, clickEvent: MouseEvent]
+  'update:rows': [rows: Row[]]
+  'reorder': [reorderPayload: TableReorderPayload<Row>]
+  'loadMore': []
 }>()
 
 const slots = defineSlots<TableSlots<Row>>()
@@ -177,6 +218,10 @@ const skeletonBarWidths = ['w-24', 'w-16', 'w-20']
 const selectionColumnKey = '__selection'
 const detailsColumnKey = '__details'
 const lineNumberColumnKey = '__lineNumber'
+const reorderColumnKey = '__reorder'
+const popoverStartAlignNudge = -5
+const editableFieldSelector =
+  'input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]'
 
 const resolvedRowKey = computed(() => props.rowKey ?? ('id' as TableRowKeyReader<Row>))
 
@@ -257,9 +302,52 @@ function orderChildRows(childRows: Row[]) {
   return sortTableRows(childRows, { columns: resolvedColumns.value, ...columnSettings.value, sort: sort.value })
 }
 
-const { tableSections, displayedRows } = useTableSections(visibleRows, {
+const tableElement = useTemplateRef<HTMLTableElement>('tableElement')
+
+const scrollerElement = useTemplateRef<HTMLElement>('scrollerElement')
+
+const canReorderRows = computed(
+  () =>
+    Boolean(props.reorderable) &&
+    sort.value.length === 0 &&
+    !props.groupBy &&
+    !props.pinnedRows?.length &&
+    !isTreeTable.value &&
+    (props.serverSide || !hasActiveRowFiltering(rowFiltering.value)),
+)
+
+const rowMovedMessage = shallowRef('')
+
+function moveShownRow(movedRow: Row, targetShownIndex: number) {
+  const [firstShownRow] = visibleRows.value
+  const fromIndex = props.rows.indexOf(movedRow)
+  const firstShownRowIndex = firstShownRow === undefined ? -1 : props.rows.indexOf(firstShownRow)
+
+  if (fromIndex === -1 || firstShownRowIndex === -1) return
+
+  const toIndex = firstShownRowIndex + targetShownIndex
+  const otherRows = props.rows.filter((row) => row !== movedRow)
+  const reorderedRows = [...otherRows.slice(0, toIndex), movedRow, ...otherRows.slice(toIndex)]
+
+  emit('update:rows', reorderedRows)
+  emit('reorder', { row: movedRow, fromIndex, toIndex, rows: reorderedRows })
+  rowMovedMessage.value = props.rowMovedAnnouncement(findRowLabel(movedRow), toIndex + 1, props.rows.length)
+}
+
+const { draggedRowKey, isDragging, rowsInPreviewOrder, startPointerDrag, moveRowFromKeys } = useRowReorder({
+  tableElement,
+  scrollerElement,
+  shownRows: () => visibleRows.value,
+  findRowKey,
+  isEnabled: () => canReorderRows.value,
+  moveRow: moveShownRow,
+})
+
+const isVirtualized = computed(() => Boolean(props.virtualize) && !props.groupBy && slots.expanded === undefined)
+
+const { tableSections, displayedRows } = useTableSections(rowsInPreviewOrder, {
   columns: resolvedColumns,
-  mergedColumns: () => displayedDataColumns.value.filter((column) => column.mergeRepeated),
+  mergedColumns: () => (isVirtualized.value ? [] : displayedDataColumns.value.filter((column) => column.mergeRepeated)),
   columnSettings,
   groupBy: () => props.groupBy,
   groupLabel: () => props.groupLabel,
@@ -270,6 +358,49 @@ const { tableSections, displayedRows } = useTableSections(visibleRows, {
   findRowKey,
   isRowAutoExpanded,
   orderChildRows,
+})
+
+const { shownRowRange, topSpacerHeights, bottomSpacerHeight } = useRowVirtualizer({
+  scrollerElement,
+  tableElement,
+  rowCount: () => (isVirtualized.value ? (tableSections.value[0]?.items.length ?? 0) : 0),
+  isEnabled: () => isVirtualized.value,
+  estimatedRowHeight: () => props.rowHeight,
+})
+
+function findRenderedSectionItems(tableSection: TableSection<Row>) {
+  if (!isVirtualized.value) return tableSection.items
+
+  return tableSection.items.slice(shownRowRange.value.startIndex, shownRowRange.value.endIndex)
+}
+
+const loadMoreSentinel = useTemplateRef<HTMLElement>('loadMoreSentinel')
+
+useLoadMoreTrigger({
+  sentinelElement: loadMoreSentinel,
+  scrollerElement,
+  rowCount: () => props.rows.length,
+  isPaused: () => Boolean(props.loading || props.loadingMore),
+  scrollAreaKey: () => props.maxHeight,
+  onReachEnd: () => emit('loadMore'),
+})
+
+watch(
+  () => Boolean(props.virtualize) && !isVirtualized.value,
+  (isVirtualizationTurnedOff) => {
+    if (isVirtualizationTurnedOff) {
+      warnInDevelopment('Virtualization needs rows of one height, so it is off with group-by and row details.')
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  const scroller = scrollerElement.value
+
+  if (isVirtualized.value && scroller && getComputedStyle(scroller).maxHeight === 'none') {
+    warnInDevelopment('Virtualization needs max-height, so the rows scroll inside the table.')
+  }
 })
 
 const { selectionState, isRowSelected, isRowSelectable, toggleRow, toggleAllRows } = useRowSelection(
@@ -313,7 +444,13 @@ watch(
 )
 
 const hasRowBackgrounds = computed(
-  () => props.striped || props.hoverable || props.selectable || props.rowColor !== undefined,
+  () =>
+    props.striped ||
+    props.hoverable ||
+    props.selectable ||
+    props.rowColor !== undefined ||
+    props.rowMenu !== undefined ||
+    slots['row-preview'] !== undefined,
 )
 
 const edgeSpacing = computed(() => {
@@ -344,6 +481,7 @@ const tableSlots = computed(() =>
     isLoading: props.loading,
     striped: props.striped,
     hoverable: props.hoverable,
+    isDragging: isDragging.value,
   }),
 )
 
@@ -359,6 +497,7 @@ const controlColumnPinning = computed<TableColumnPinning | undefined>(() =>
 
 const renderedColumns = computed<RenderedColumn[]>(() => {
   const controlColumnKeys = [
+    ...(props.reorderable ? [reorderColumnKey] : []),
     ...(props.selectable ? [selectionColumnKey] : []),
     ...(slots.expanded ? [detailsColumnKey] : []),
     ...(props.lineNumbers ? [lineNumberColumnKey] : []),
@@ -369,8 +508,6 @@ const renderedColumns = computed<RenderedColumn[]>(() => {
     ...displayedDataColumns.value.map((column) => ({ key: column.key, column, pinned: column.pinned })),
   ]
 })
-
-const tableElement = useTemplateRef<HTMLTableElement>('tableElement')
 
 const { pinnedColumnStyles } = usePinnedColumnOffsets(tableElement, () => renderedColumns.value)
 
@@ -459,6 +596,14 @@ const groupTotalCellClasses = computed(() =>
   ),
 )
 
+const loadingMoreCellClass = computed(() =>
+  tableSlots.value.loadingMoreCell({ isFirstColumn: true, isLastColumn: true, class: props.ui?.loadingMoreCell }),
+)
+
+const spacerCellClass = computed(() => tableSlots.value.spacerCell({ class: props.ui?.spacerCell }))
+
+const reorderHintId = `${tableId}-reorder-hint`
+
 const detailsCellClass = computed(() =>
   tableSlots.value.cell({
     isFirstColumn: true,
@@ -535,10 +680,43 @@ function toggleSortFromHeader(column: TableColumn<Row>, clickEvent: MouseEvent) 
   sort.value = toggleColumnSort(sort.value, column, { keepsOtherColumns: clickEvent.shiftKey })
 }
 
-function findRowTint(row: Row) {
-  if (props.selectable && isRowSelected(row)) return 'selected'
+interface RowMenuTarget {
+  row: Row
+  entries: MenuEntry[]
+  anchor: HTMLElement | FloatingPoint
+}
 
-  return props.rowColor?.(row) ?? 'none'
+interface RowPreviewTarget {
+  row: Row
+  element: HTMLElement
+  contentInset: number
+}
+
+const rowMenuTarget = shallowRef<RowMenuTarget>()
+const isRowMenuOpen = shallowRef(false)
+const rowPreviewTarget = shallowRef<RowPreviewTarget>()
+const isRowPreviewOpen = shallowRef(false)
+let isFocusFromPointer = false
+
+function isRowHighlighted(row: Row) {
+  return (
+    (isRowMenuOpen.value && rowMenuTarget.value?.row === row) ||
+    (isRowPreviewOpen.value && rowPreviewTarget.value?.row === row)
+  )
+}
+
+function isRowDragged(row: Row) {
+  return draggedRowKey.value !== undefined && findRowKey(row) === draggedRowKey.value
+}
+
+function findRowTint(row: Row) {
+  if (isRowDragged(row) || (props.selectable && isRowSelected(row))) return 'selected'
+
+  const rowColor = props.rowColor?.(row)
+
+  if (rowColor) return rowColor
+
+  return isRowHighlighted(row) ? 'highlighted' : 'none'
 }
 
 function resolveRowClass(row: Row) {
@@ -547,7 +725,8 @@ function resolveRowClass(row: Row) {
 
   return tableSlots.value.row({
     isSelected: rowTint === 'selected',
-    rowColor: rowTint === 'selected' || rowTint === 'none' ? undefined : rowTint,
+    isHighlighted: rowTint === 'highlighted',
+    rowColor: rowTint === 'selected' || rowTint === 'highlighted' || rowTint === 'none' ? undefined : rowTint,
     striped: props.striped && !hasRowTint,
     hoverable: props.hoverable && !hasRowTint,
     class: [props.ui?.row, props.rowClass?.(row)],
@@ -691,12 +870,85 @@ function emitRowDoubleClick(row: Row, clickEvent: MouseEvent) {
 function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEvent: MouseEvent) {
   if (column) emit('cellClick', { row, column, value: readCellValue(row, column) }, clickEvent)
 }
+
+function openRowMenu(row: Row, mouseEvent: MouseEvent) {
+  const clickedElement = mouseEvent.target
+
+  if (!props.rowMenu || isDragging.value) return
+  if (clickedElement instanceof Element && clickedElement.closest(editableFieldSelector)) return
+
+  const menuEntries = props.rowMenu(row)
+
+  if (menuEntries.length === 0) return
+
+  mouseEvent.preventDefault()
+
+  const opensFromKeyboard = mouseEvent.clientX === 0 && mouseEvent.clientY === 0
+
+  rowMenuTarget.value = {
+    row,
+    entries: menuEntries,
+    anchor:
+      opensFromKeyboard && clickedElement instanceof HTMLElement
+        ? clickedElement
+        : { x: mouseEvent.clientX, y: mouseEvent.clientY },
+  }
+  isRowPreviewOpen.value = false
+  isRowMenuOpen.value = true
+}
+
+function trackRowPreview(row: Row, rowEvent: Event) {
+  const rowElement = rowEvent.currentTarget
+
+  if (slots['row-preview'] === undefined || isDragging.value || !(rowElement instanceof HTMLElement)) return
+  if (rowPreviewTarget.value?.element === rowElement && rowPreviewTarget.value.row === row) return
+
+  rowPreviewTarget.value = { row, element: rowElement, contentInset: readRowContentInset(rowElement) }
+}
+
+function readRowContentInset(rowElement: HTMLElement) {
+  const firstCell = rowElement.querySelector('td')
+
+  return firstCell ? Number.parseFloat(getComputedStyle(firstCell).paddingInlineStart) || 0 : 0
+}
+
+function noteFocusFromPointer() {
+  isFocusFromPointer = true
+}
+
+function trackRowPreviewFromFocus(row: Row, focusEvent: FocusEvent) {
+  const opensFromKeyboard = !isFocusFromPointer
+
+  isFocusFromPointer = false
+  trackRowPreview(row, focusEvent)
+
+  if (opensFromKeyboard && rowPreviewTarget.value?.row === row && !isRowMenuOpen.value) isRowPreviewOpen.value = true
+}
+
+function closeRowPreview() {
+  if (isRowPreviewOpen.value) isRowPreviewOpen.value = false
+}
+
+function startRowDrag(row: Row, pointerEvent: PointerEvent) {
+  closeRowPreview()
+  startPointerDrag(row, pointerEvent)
+}
 </script>
 
 <template>
   <div :class="tableSlots.root({ class: [ui?.root, props.class] })">
-    <div :class="tableSlots.scroller({ class: ui?.scroller })" :style="maxHeight ? { maxHeight } : undefined">
-      <table ref="tableElement" :class="tableSlots.table({ class: ui?.table })" :aria-busy="loading || undefined">
+    <div
+      ref="scrollerElement"
+      :class="tableSlots.scroller({ class: ui?.scroller })"
+      :style="maxHeight ? { maxHeight } : undefined"
+      @scroll.passive="closeRowPreview"
+    >
+      <table
+        ref="tableElement"
+        :class="tableSlots.table({ class: ui?.table })"
+        :aria-busy="loading || undefined"
+        :aria-rowcount="isVirtualized ? displayedRows.length + 1 : undefined"
+      >
         <caption v-if="caption || slots.caption" :class="tableSlots.caption({ class: ui?.caption })">
           <slot name="caption">{{ caption }}</slot>
         </caption>
@@ -723,6 +975,8 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
               <span v-else-if="columnLayout.key === lineNumberColumnKey" class="sr-only">
                 {{ lineNumberColumnLabel }}
               </span>
+
+              <span v-else-if="columnLayout.key === reorderColumnKey" class="sr-only">{{ reorderColumnLabel }}</span>
 
               <KCheckbox
                 v-else-if="columnLayout.key === selectionColumnKey"
@@ -859,13 +1113,27 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
               </td>
             </tr>
 
-            <template v-for="sectionItem in tableSection.items" :key="sectionItem.itemKey">
+            <tr
+              v-for="(spacerHeight, spacerIndex) in isVirtualized ? topSpacerHeights : []"
+              :key="`top-spacer-${spacerIndex}`"
+              aria-hidden="true"
+            >
+              <td :colspan="columnLayouts.length" :class="spacerCellClass" :style="{ height: `${spacerHeight}px` }" />
+            </tr>
+
+            <template v-for="sectionItem in findRenderedSectionItems(tableSection)" :key="sectionItem.itemKey">
               <tr
                 v-if="sectionItem.kind === 'row'"
+                :data-row-key="String(findRowKey(sectionItem.row))"
+                :aria-rowindex="isVirtualized ? sectionItem.rowIndex + 2 : undefined"
                 :style="rowHeightStyle"
                 :class="resolveRowClass(sectionItem.row)"
                 @click="emitRowClick(sectionItem.row, $event)"
                 @dblclick="emitRowDoubleClick(sectionItem.row, $event)"
+                @contextmenu="openRowMenu(sectionItem.row, $event)"
+                @pointerenter="trackRowPreview(sectionItem.row, $event)"
+                @pointerdown="noteFocusFromPointer"
+                @focusin="trackRowPreviewFromFocus(sectionItem.row, $event)"
               >
                 <template v-for="columnLayout in columnLayouts" :key="columnLayout.key">
                   <td
@@ -880,8 +1148,25 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
                     :class="resolveCellClass(columnLayout, sectionItem)"
                     @click="emitCellClick(sectionItem.row, columnLayout.column, $event)"
                   >
+                    <KButton
+                      v-if="columnLayout.key === reorderColumnKey"
+                      :label="reorderRowLabel(findRowLabel(sectionItem.row))"
+                      :leading-icon="GripVertical"
+                      :selected="isRowDragged(sectionItem.row)"
+                      :disabled="!canReorderRows"
+                      :aria-describedby="reorderHintId"
+                      :class="tableSlots.reorderHandle({ class: ui?.reorderHandle })"
+                      data-reorder-handle
+                      variant="ghost"
+                      color="gray"
+                      size="3xs"
+                      square
+                      @pointerdown="startRowDrag(sectionItem.row, $event)"
+                      @keydown="moveRowFromKeys(sectionItem.row, $event)"
+                    />
+
                     <KCheckbox
-                      v-if="columnLayout.key === selectionColumnKey"
+                      v-else-if="columnLayout.key === selectionColumnKey"
                       :label="selectRowLabel(findRowLabel(sectionItem.row))"
                       :model-value="isRowSelected(sectionItem.row)"
                       :disabled="!isRowSelectable(sectionItem.row)"
@@ -948,8 +1233,27 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
                 </td>
               </tr>
             </template>
+
+            <tr v-if="isVirtualized && bottomSpacerHeight > 0" aria-hidden="true">
+              <td
+                :colspan="columnLayouts.length"
+                :class="spacerCellClass"
+                :style="{ height: `${bottomSpacerHeight}px` }"
+              />
+            </tr>
           </tbody>
         </template>
+
+        <tbody v-if="loadingMore && visibleRows.length > 0" :class="tableSlots.body({ class: ui?.body })">
+          <tr>
+            <td :colspan="columnLayouts.length" :class="loadingMoreCellClass">
+              <div role="status" :class="tableSlots.loadingMore({ class: ui?.loadingMore })">
+                <KLoadingIndicator aria-hidden="true" />
+                {{ loadingMoreLabel }}
+              </div>
+            </td>
+          </tr>
+        </tbody>
 
         <tfoot v-if="showsFooter" :class="tableSlots.footer({ class: ui?.footer })">
           <tr :class="tableSlots.footerRow({ class: ui?.footerRow })">
@@ -978,6 +1282,8 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
         </tfoot>
       </table>
 
+      <div ref="loadMoreSentinel" aria-hidden="true" />
+
       <div v-if="loading && !showsSkeletonRows" :class="tableSlots.loadingOverlay({ class: ui?.loadingOverlay })">
         <KLoadingIndicator
           :label="loadingLabel"
@@ -985,5 +1291,35 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
         />
       </div>
     </div>
+
+    <template v-if="reorderable">
+      <span :id="reorderHintId" class="sr-only">{{ reorderHint }}</span>
+      <div role="status" class="sr-only">{{ rowMovedMessage }}</div>
+    </template>
+
+    <KMenu
+      v-if="rowMenuTarget"
+      v-model:open="isRowMenuOpen"
+      :label="rowMenuLabel(findRowLabel(rowMenuTarget.row))"
+      :items="rowMenuTarget.entries"
+      :anchor="rowMenuTarget.anchor"
+      width="sm"
+    />
+
+    <KPopover
+      v-if="slots['row-preview'] && rowPreviewTarget"
+      v-model:open="isRowPreviewOpen"
+      :anchor="rowPreviewTarget.element"
+      :label="rowPreviewLabel(findRowLabel(rowPreviewTarget.row))"
+      :min-width="260"
+      :align-offset="rowPreviewTarget.contentInset + popoverStartAlignNudge"
+      side="bottom"
+      align="start"
+      show-on-hover
+    >
+      <template #content>
+        <slot name="row-preview" :row="rowPreviewTarget.row" />
+      </template>
+    </KPopover>
   </div>
 </template>

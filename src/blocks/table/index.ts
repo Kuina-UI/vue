@@ -6,5 +6,7 @@ export type {
   TableFooterSlotProps,
   TableHeaderSlotProps,
   TableProps,
+  TableReorderPayload,
+  TableRowPreviewSlotProps,
   TableSlots,
 } from './Table.vue'

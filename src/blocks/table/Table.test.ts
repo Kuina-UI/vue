@@ -754,3 +754,267 @@ describe('KTable layout', () => {
     })
   })
 })
+
+describe('KTable interactions', () => {
+  interface BudgetLine {
+    id: string
+    category: string
+    budget: number
+  }
+
+  const budgetLines: BudgetLine[] = [
+    { id: 'housing', category: 'Housing', budget: 1800 },
+    { id: 'groceries', category: 'Groceries', budget: 600 },
+    { id: 'transport', category: 'Transport', budget: 250 },
+    { id: 'leisure', category: 'Leisure', budget: 300 },
+  ]
+
+  const budgetColumns = [
+    { key: 'category', label: 'Category' },
+    { key: 'budget', label: 'Budget', type: 'decimal' },
+  ]
+
+  function mountInteractiveTable(tableProps: Record<string, unknown> = {}, tableSlots: Partial<Slots> = {}) {
+    const rows = ref<unknown[]>((tableProps.rows as unknown[] | undefined) ?? budgetLines)
+    const tableEvents = { reorder: vi.fn(), loadMore: vi.fn() }
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp({
+      render: () =>
+        h(
+          KTable as Component,
+          {
+            'columns': budgetColumns,
+            'caption': 'Budget',
+            'locale': 'en-US',
+            ...tableProps,
+            'rows': rows.value,
+            'onUpdate:rows': (nextRows: unknown[]) => {
+              rows.value = nextRows
+            },
+            'onReorder': tableEvents.reorder,
+            'onLoadMore': tableEvents.loadMore,
+          },
+          tableSlots,
+        ),
+    })
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    return {
+      rows,
+      tableEvents,
+      appRoot,
+      readCategories: () =>
+        [...appRoot.querySelectorAll('tbody tr[data-row-key]')].map((bodyRow) =>
+          [...bodyRow.querySelectorAll('td')].at(-2)?.textContent?.trim(),
+        ),
+      findReorderHandle: (rowKey: string) =>
+        appRoot.querySelector<HTMLButtonElement>(`tr[data-row-key="${rowKey}"] [data-reorder-handle]`)!,
+      findBodyRow: (rowKey: string) => appRoot.querySelector<HTMLElement>(`tr[data-row-key="${rowKey}"]`)!,
+    }
+  }
+
+  function placeRowsInColumn(rowHeight: number) {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function placeElement(
+      this: HTMLElement,
+    ) {
+      const rowIndex = this.tagName === 'TR' ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0
+
+      return new DOMRect(0, rowIndex * rowHeight, 600, rowHeight)
+    })
+  }
+
+  describe('reordering', () => {
+    it('moves a row with the arrow keys, announces it and keeps the focus on its handle', async () => {
+      const { rows, tableEvents, appRoot, readCategories, findReorderHandle } = mountInteractiveTable({
+        reorderable: true,
+      })
+
+      findReorderHandle('groceries').focus()
+      findReorderHandle('groceries').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      await flushVueUpdates()
+
+      expect(readCategories()).toEqual(['Housing', 'Transport', 'Groceries', 'Leisure'])
+      expect(tableEvents.reorder).toHaveBeenCalledWith(
+        expect.objectContaining({ fromIndex: 1, toIndex: 2, rows: rows.value }),
+      )
+      expect(appRoot.querySelector('[role="status"].sr-only')?.textContent).toBe('Groceries moved to position 3 of 4')
+      expect(document.activeElement).toBe(findReorderHandle('groceries'))
+
+      findReorderHandle('groceries').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+      await flushVueUpdates()
+
+      expect(readCategories()).toEqual(['Groceries', 'Housing', 'Transport', 'Leisure'])
+    })
+
+    it('drags a row with its handle, showing it at its new place before the drop', async () => {
+      placeRowsInColumn(40)
+      const { tableEvents, readCategories, findReorderHandle, findBodyRow } = mountInteractiveTable({
+        reorderable: true,
+      })
+
+      findReorderHandle('housing').dispatchEvent(new PointerEvent('pointerdown', { clientY: 20, bubbles: true }))
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 30 }))
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 110 }))
+      await flushVueUpdates()
+
+      expect(readCategories()).toEqual(['Groceries', 'Transport', 'Housing', 'Leisure'])
+      expect(findBodyRow('housing').className).toContain('light:bg-stone-950/5')
+      expect(tableEvents.reorder).not.toHaveBeenCalled()
+
+      window.dispatchEvent(new PointerEvent('pointerup', { clientY: 110 }))
+      await flushVueUpdates()
+
+      expect(tableEvents.reorder).toHaveBeenCalledWith(expect.objectContaining({ fromIndex: 0, toIndex: 2 }))
+      expect(readCategories()).toEqual(['Groceries', 'Transport', 'Housing', 'Leisure'])
+      expect(findBodyRow('housing').className).not.toContain('light:bg-stone-950/5')
+    })
+
+    it('turns the handles off while the shown order is not the order of the rows', () => {
+      const { findReorderHandle } = mountInteractiveTable({
+        reorderable: true,
+        sort: [{ key: 'budget', direction: 'ascending' }],
+      })
+
+      expect(findReorderHandle('housing').disabled).toBe(true)
+    })
+  })
+
+  describe('row menu', () => {
+    it('opens the menu of a row at the pointer on a right click and highlights the row', async () => {
+      const rowMenu = vi.fn((budgetLine: BudgetLine) => [{ label: `Edit ${budgetLine.category}` }])
+      const { findBodyRow } = mountInteractiveTable({ rowMenu })
+      const contextMenuEvent = new MouseEvent('contextmenu', {
+        clientX: 120,
+        clientY: 60,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      findBodyRow('transport').querySelector('td')!.dispatchEvent(contextMenuEvent)
+      await flushVueUpdates()
+
+      expect(contextMenuEvent.defaultPrevented).toBe(true)
+      expect(document.body.textContent).toContain('Edit Transport')
+      expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Actions for Transport')
+      expect(findBodyRow('transport').className).toContain('light:bg-stone-950/4')
+    })
+
+    it('leaves the browser menu when a row has no entries', () => {
+      const { findBodyRow } = mountInteractiveTable({ rowMenu: () => [] })
+      const contextMenuEvent = new MouseEvent('contextmenu', {
+        clientX: 120,
+        clientY: 60,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      findBodyRow('transport').dispatchEvent(contextMenuEvent)
+
+      expect(contextMenuEvent.defaultPrevented).toBe(false)
+    })
+  })
+
+  describe('row preview', () => {
+    const previewSlots = {
+      'row-preview': ({ row }: { row: BudgetLine }) => [h('p', `Preview of ${row.category}`)],
+    }
+
+    it('shows the preview of a hovered row after a short delay', async () => {
+      const { findBodyRow } = mountInteractiveTable({}, previewSlots)
+
+      findBodyRow('leisure').dispatchEvent(new PointerEvent('pointerenter'))
+      await flushVueUpdates()
+      findBodyRow('leisure').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      await flushVueUpdates()
+
+      expect(document.body.textContent).toContain('Preview of Leisure')
+      expect(findBodyRow('leisure').className).toContain('light:bg-stone-950/4')
+    })
+
+    it('shows the preview right away when the keyboard brings the focus into a row', async () => {
+      const { findBodyRow } = mountInteractiveTable({ selectable: true }, previewSlots)
+
+      findBodyRow('housing').dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await flushVueUpdates()
+
+      expect(document.body.textContent).toContain('Preview of Housing')
+    })
+  })
+
+  describe('virtualization', () => {
+    it('renders only the rows around the scrolled position, standing for the others with spacers', async () => {
+      placeRowsInColumn(40)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+      const manyBudgetLines = Array.from({ length: 100 }, (_unused, lineIndex) => ({
+        id: `line-${lineIndex + 1}`,
+        category: `Line ${lineIndex + 1}`,
+        budget: lineIndex,
+      }))
+      const { appRoot, readCategories } = mountInteractiveTable({
+        rows: manyBudgetLines,
+        virtualize: true,
+        maxHeight: '200px',
+      })
+      await flushVueUpdates()
+
+      expect(readCategories()).toHaveLength(11)
+      expect(appRoot.querySelector('table')?.getAttribute('aria-rowcount')).toBe('101')
+
+      const scroller = appRoot.querySelector('table')!.parentElement!
+      scroller.scrollTop = 2000
+      scroller.dispatchEvent(new Event('scroll'))
+      await flushVueUpdates()
+
+      expect(readCategories()[0]).toBe('Line 44')
+      expect(appRoot.querySelector('tr[data-row-key="line-44"]')?.getAttribute('aria-rowindex')).toBe('45')
+      expect(readCategories().length).toBeLessThan(20)
+    })
+  })
+
+  describe('loading more', () => {
+    it('asks for more rows once per row count when the end of the rows comes into view', async () => {
+      let isSentinelVisible = false
+      let reportCurrentVisibility: () => void = () => {}
+
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(observerCallback: (observerEntries: { isIntersecting: boolean }[]) => void) {
+            reportCurrentVisibility = () => observerCallback([{ isIntersecting: isSentinelVisible }])
+          }
+          observe() {
+            reportCurrentVisibility()
+          }
+          disconnect() {}
+        },
+      )
+      const reportSentinelVisibility = (isVisible: boolean) => {
+        isSentinelVisible = isVisible
+        reportCurrentVisibility()
+      }
+      const { rows, tableEvents } = mountInteractiveTable()
+      await flushVueUpdates()
+
+      reportSentinelVisibility(true)
+      reportSentinelVisibility(true)
+
+      expect(tableEvents.loadMore).toHaveBeenCalledTimes(1)
+
+      rows.value = [...budgetLines, { id: 'savings', category: 'Savings', budget: 500 }]
+      await flushVueUpdates()
+
+      expect(tableEvents.loadMore).toHaveBeenCalledTimes(2)
+      vi.unstubAllGlobals()
+    })
+
+    it('shows a loading row under the rows while more rows load', () => {
+      const { appRoot } = mountInteractiveTable({ loadingMore: true })
+
+      expect(appRoot.querySelector('tbody:last-of-type [role="status"]')?.textContent?.trim()).toBe('Loading more…')
+    })
+  })
+})

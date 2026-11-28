@@ -32,6 +32,9 @@ export const menuTheme = tv({
     newTabHint: 'sr-only',
   },
   variants: {
+    hasTrigger: {
+      false: { root: 'absolute' },
+    },
     side: {
       top: '',
       bottom: '',
@@ -115,6 +118,7 @@ export const menuTheme = tv({
     },
   ],
   defaultVariants: {
+    hasTrigger: true,
     side: 'bottom',
     align: 'start',
     width: 'md',

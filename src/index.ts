@@ -8,6 +8,8 @@ export type {
   TableFooterSlotProps,
   TableHeaderSlotProps,
   TableProps,
+  TableReorderPayload,
+  TableRowPreviewSlotProps,
   TableSlots,
 } from './blocks/table'
 export { KAlert } from './components/alert'

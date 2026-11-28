@@ -21,6 +21,7 @@ function createEdgeSpacingCompounds(edgeSpacing: 'flush' | 'inset' | 'card', sta
         footerCell: startPadding,
         skeletonCell: startPadding,
         emptyCell: startPadding,
+        loadingMoreCell: startPadding,
       },
     },
     {
@@ -32,6 +33,7 @@ function createEdgeSpacingCompounds(edgeSpacing: 'flush' | 'inset' | 'card', sta
         footerCell: endPadding,
         skeletonCell: endPadding,
         emptyCell: endPadding,
+        loadingMoreCell: endPadding,
       },
     },
   ] as const
@@ -56,6 +58,7 @@ export const tableTheme = tv({
     cellText: 'inline-block truncate align-middle',
     booleanIcon: 'inline-block size-4 align-[-3px]',
     lineNumber: 'text-muted',
+    reorderHandle: 'cursor-grab touch-none',
     treeCell: 'flex items-center gap-1',
     treeSpacer: 'size-5.5 shrink-0',
     groupHeaderCell: 'font-semibold',
@@ -67,6 +70,9 @@ export const tableTheme = tv({
     footerRow: '',
     footerCell: 'font-semibold whitespace-nowrap tabular-nums',
     emptyCell: 'py-8 text-center text-muted',
+    loadingMoreCell: 'py-3',
+    loadingMore: 'flex items-center justify-center gap-2 text-muted',
+    spacerCell: 'p-0',
     skeletonCell: '',
     skeletonContent: 'flex h-6 items-center',
     skeletonBar: 'h-2.5 animate-pulse rounded-full light:bg-stone-950/8 dark:bg-stone-200/10',
@@ -172,6 +178,12 @@ export const tableTheme = tv({
     isSelected: {
       true: { row: 'light:bg-stone-950/5 dark:bg-stone-200/8' },
     },
+    isHighlighted: {
+      true: { row: 'light:bg-stone-950/4 dark:bg-stone-200/6' },
+    },
+    isDragging: {
+      true: { table: 'cursor-grabbing select-none' },
+    },
     isFirstColumn: {
       true: '',
       false: { headerCell: 'ps-2', cell: 'ps-2', footerCell: 'ps-2', skeletonCell: 'ps-2' },
@@ -230,6 +242,7 @@ export const tableTheme = tv({
       warning: '',
       danger: '',
       info: '',
+      highlighted: '',
     },
   },
   compoundVariants: [
@@ -308,6 +321,11 @@ export const tableTheme = tv({
     },
     { isOpaque: true, rowTint: 'danger', class: { cell: 'light:inset-ring-red-500/8 dark:inset-ring-red-400/10' } },
     { isOpaque: true, rowTint: 'info', class: { cell: 'light:inset-ring-blue-500/8 dark:inset-ring-blue-400/10' } },
+    {
+      isOpaque: true,
+      rowTint: 'highlighted',
+      class: { cell: 'light:inset-ring-stone-950/4 dark:inset-ring-stone-200/6' },
+    },
     ...createEdgeSpacingCompounds('inset', 'ps-3', 'pe-3'),
     ...createEdgeSpacingCompounds('card', 'ps-4', 'pe-4'),
     ...createEdgeSpacingCompounds('flush', 'ps-0', 'pe-0'),
@@ -332,6 +350,8 @@ export const tableTheme = tv({
     striped: false,
     hoverable: false,
     isSelected: false,
+    isHighlighted: false,
+    isDragging: false,
     isFirstColumn: false,
     isLastColumn: false,
     isControlColumn: false,
