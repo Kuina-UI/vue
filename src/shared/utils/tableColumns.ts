@@ -54,16 +54,24 @@ export function resolveColumnAlign<Row>(
   return column.align ?? resolveTableColumnType(column, columnSettings).align ?? 'start'
 }
 
-export function formatCellValue<Row>(row: Row, column: TableColumn<Row>, columnSettings: TableColumnSettings = {}) {
-  const cellValue = readCellValue(row, column)
-
-  if (column.format) return column.format(cellValue, row)
-  if (isEmptyCellValue(cellValue)) return ''
+/** Format a value with the type and the format options of a column, like a group total. */
+export function formatColumnValue<Row>(
+  columnValue: unknown,
+  column: TableColumn<Row>,
+  columnSettings: TableColumnSettings = {},
+) {
+  if (isEmptyCellValue(columnValue)) return ''
 
   const columnType = resolveTableColumnType(column, columnSettings)
   const valueContext = { locale: columnSettings.locale, formatOptions: column.formatOptions }
 
-  return columnType.format ? columnType.format(cellValue, valueContext) : String(cellValue)
+  return columnType.format ? columnType.format(columnValue, valueContext) : String(columnValue)
+}
+
+export function formatCellValue<Row>(row: Row, column: TableColumn<Row>, columnSettings: TableColumnSettings = {}) {
+  const cellValue = readCellValue(row, column)
+
+  return column.format ? column.format(cellValue, row) : formatColumnValue(cellValue, column, columnSettings)
 }
 
 /** Compare two rows on one column, keeping empty cells after the others whatever the direction. */

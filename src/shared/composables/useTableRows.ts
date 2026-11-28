@@ -1,7 +1,13 @@
 import { computed, isRef, type MaybeRef, type MaybeRefOrGetter, toValue, watch } from 'vue'
 import type { TableColumn, TableColumnFilters, TableColumnTypes, TableSort } from '../types/table'
 import { inferTableColumns } from '../utils/tableColumns'
-import { countTablePages, filterTableRows, sliceTablePage, sortTableRows } from '../utils/tableRows'
+import {
+  countTablePages,
+  createRowQueryKey,
+  filterTableRows,
+  sliceTablePage,
+  sortTableRows,
+} from '../utils/tableRows'
 
 export interface TableRowsOptions<Row> {
   columns?: MaybeRefOrGetter<TableColumn<Row>[] | undefined>
@@ -14,6 +20,7 @@ export interface TableRowsOptions<Row> {
   page?: MaybeRef<number>
   rowsPerPage?: MaybeRefOrGetter<number | undefined>
   serverSide?: MaybeRefOrGetter<boolean | undefined>
+  childrenKey?: MaybeRefOrGetter<string | undefined>
 }
 
 /** Search, filter, sort and page rows, for a table or any list, back to page one when the query changes. */
@@ -35,6 +42,7 @@ export function useTableRows<Row>(rows: MaybeRefOrGetter<Row[]>, rowsOptions: Ta
       searchQuery: toValue(rowsOptions.searchQuery),
       searchMatcher: rowsOptions.searchMatcher,
       columnFilters: toValue(rowsOptions.columnFilters),
+      childrenKey: toValue(rowsOptions.childrenKey),
     })
   })
 
@@ -57,13 +65,17 @@ export function useTableRows<Row>(rows: MaybeRefOrGetter<Row[]>, rowsOptions: Ta
   const pageRef = rowsOptions.page
 
   if (isRef(pageRef)) {
-    watch(
-      () => [toValue(rowsOptions.searchQuery), toValue(rowsOptions.columnFilters), toValue(rowsOptions.sort)],
-      () => {
-        pageRef.value = 1
-      },
-      { deep: true },
+    const rowQueryKey = computed(() =>
+      createRowQueryKey(
+        toValue(rowsOptions.searchQuery),
+        toValue(rowsOptions.columnFilters),
+        toValue(rowsOptions.sort),
+      ),
     )
+
+    watch(rowQueryKey, () => {
+      pageRef.value = 1
+    })
 
     watch(pageCount, (currentPageCount) => {
       if (!isServerSide.value && pageRef.value > currentPageCount) pageRef.value = currentPageCount

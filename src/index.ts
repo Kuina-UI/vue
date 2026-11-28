@@ -4,6 +4,7 @@ export { KTable } from './blocks/table'
 export type {
   TableCellClickPayload,
   TableCellSlotProps,
+  TableExpandedSlotProps,
   TableHeaderSlotProps,
   TableProps,
   TableSlots,
@@ -111,6 +112,7 @@ export type { FloatingAnchor, FloatingPoint, VirtualFloatingAnchor } from './sha
 export type { MaskOptions, MaskResult, MaskSettings, MaskToken, MaskTokens } from './shared/types/mask'
 export type {
   BuiltInTableColumnTypeName,
+  TableAggregate,
   TableCellAlign,
   TableColumn,
   TableColumnFilters,

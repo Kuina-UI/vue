@@ -24,6 +24,9 @@ export interface TableProps<Row> {
   columnFilters?: TableColumnFilters
   rowsPerPage?: number
   serverSide?: boolean
+  groupBy?: string
+  groupLabel?: (groupValue: unknown, groupRows: Row[]) => string
+  childrenKey?: string
   selectable?: boolean
   isRowSelectable?: (row: Row) => boolean
   loading?: boolean
@@ -42,6 +45,10 @@ export interface TableProps<Row> {
   selectAllLabel?: string
   selectRowLabel?: (rowLabel: string) => string
   loadingLabel?: string
+  detailsColumnLabel?: string
+  toggleRowDetailsLabel?: (rowLabel: string, isExpanded: boolean) => string
+  toggleRowChildrenLabel?: (rowLabel: string, isExpanded: boolean) => string
+  toggleGroupLabel?: (groupLabel: string, isCollapsed: boolean) => string
   ui?: Partial<Record<TableSlotName, ClassNameValue>>
   class?: ClassNameValue
 }
@@ -66,9 +73,14 @@ export interface TableCellClickPayload<Row> {
   value: unknown
 }
 
+export interface TableExpandedSlotProps<Row> {
+  row: Row
+}
+
 export type TableSlots<Row> = {
   caption?: () => unknown
   empty?: () => unknown
+  expanded?: (expandedSlotProps: TableExpandedSlotProps<Row>) => unknown
 } & {
   [cellSlotName: `${string}-cell`]: ((cellSlotProps: TableCellSlotProps<Row>) => unknown) | undefined
 } & {
@@ -78,8 +90,9 @@ export type TableSlots<Row> = {
 </script>
 
 <script setup lang="ts" generic="Row, RowKey extends TableRowKey = TableRowKey">
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Minus } from 'lucide-vue-next'
-import { computed, watch } from 'vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Minus } from 'lucide-vue-next'
+import { computed, type FunctionalComponent, h, shallowRef, useId, watch } from 'vue'
+import { KButton } from '../../elements/button'
 import { KCheckbox } from '../../elements/checkbox'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
 import { KTooltip } from '../../elements/tooltip'
@@ -88,15 +101,25 @@ import { useTableRows } from '../../shared/composables/useTableRows'
 import type { TableSort } from '../../shared/types/table'
 import {
   formatCellValue,
+  formatColumnValue,
   readCellValue,
   readRowKey,
   resolveColumnAlign,
   resolveTableColumnType,
 } from '../../shared/utils/tableColumns'
+import { aggregateColumnValues } from '../../shared/utils/tableGroups'
+import {
+  createRowMatcher,
+  createRowQueryKey,
+  hasActiveRowFiltering,
+  sortTableRows,
+} from '../../shared/utils/tableRows'
+import { hasMatchingDescendant, readRowChildren, type TableDisplayRow } from '../../shared/utils/tableTree'
 import { toggleColumnSort } from '../../shared/utils/toggleColumnSort'
 import { isDevelopmentBuild, warnInDevelopment } from '../../shared/utils/warnInDevelopment'
 import { tableTheme } from './table.theme'
 import TableCellText from './TableCellText.vue'
+import { type TableSectionItem, useTableSections } from './useTableSections'
 
 const props = withDefaults(defineProps<TableProps<Row>>(), {
   rows: () => [],
@@ -107,7 +130,15 @@ const props = withDefaults(defineProps<TableProps<Row>>(), {
   size: 'md',
   selectAllLabel: 'Select all rows',
   selectRowLabel: (rowLabel: string) => `Select ${rowLabel}`,
+  childrenKey: 'children',
   loadingLabel: 'Loading',
+  detailsColumnLabel: 'Details',
+  toggleRowDetailsLabel: (rowLabel: string, isExpanded: boolean) =>
+    `${isExpanded ? 'Hide' : 'Show'} details for ${rowLabel}`,
+  toggleRowChildrenLabel: (rowLabel: string, isExpanded: boolean) =>
+    `${isExpanded ? 'Collapse' : 'Expand'} ${rowLabel}`,
+  toggleGroupLabel: (groupLabel: string, isCollapsed: boolean) =>
+    `${isCollapsed ? 'Expand' : 'Collapse'} ${groupLabel}`,
 })
 
 const emit = defineEmits<{
@@ -122,10 +153,15 @@ const sort = defineModel<TableSort>('sort', { default: () => [] })
 const selectedRows = defineModel<RowKey[]>('selectedRows', { default: () => [] })
 const page = defineModel<number>('page', { default: 1 })
 const matchingRowCount = defineModel<number>('matchingRowCount', { default: 0 })
+const expandedRows = defineModel<RowKey[]>('expandedRows', { default: () => [] })
+const collapsedGroups = defineModel<string[]>('collapsedGroups', { default: () => [] })
+
+const tableId = useId()
 
 const interactiveElementSelector = 'a, button, input, select, textarea, label, [role="button"], [role="menuitem"]'
 const skeletonBarWidths = ['w-24', 'w-16', 'w-20']
 const selectionColumnKey = '__selection'
+const detailsColumnKey = '__details'
 
 const resolvedRowKey = computed(() => props.rowKey ?? ('id' as TableRowKeyReader<Row>))
 
@@ -144,6 +180,7 @@ const tableRowsOptions = {
   page,
   rowsPerPage: () => props.rowsPerPage,
   serverSide: () => props.serverSide,
+  childrenKey: () => props.childrenKey,
 }
 
 const {
@@ -152,8 +189,62 @@ const {
   matchingRowCount: currentMatchingRowCount,
 } = useTableRows(() => props.rows, tableRowsOptions)
 
+const rowFiltering = computed(() => ({
+  columns: resolvedColumns.value,
+  ...columnSettings.value,
+  searchQuery: props.searchQuery,
+  searchMatcher: props.searchMatcher,
+  columnFilters: props.columnFilters,
+  childrenKey: props.childrenKey,
+}))
+
+const isFilteringTree = computed(
+  () => !props.serverSide && isTreeTable.value && hasActiveRowFiltering(rowFiltering.value),
+)
+
+const matchesRowOnItsOwn = computed(() => createRowMatcher(rowFiltering.value))
+
+const collapsedRowKeysWhileFiltering = shallowRef(new Set<TableRowKey>())
+
+watch(
+  () => createRowQueryKey(props.searchQuery, props.columnFilters),
+  () => {
+    collapsedRowKeysWhileFiltering.value = new Set()
+  },
+)
+
+const isTreeTable = computed(() => props.rows.some((row) => readRowChildren(row, props.childrenKey).length > 0))
+
+function isRowAutoExpanded(row: Row) {
+  return (
+    isFilteringTree.value &&
+    !collapsedRowKeysWhileFiltering.value.has(findRowKey(row)) &&
+    hasMatchingDescendant(row, props.childrenKey, matchesRowOnItsOwn.value)
+  )
+}
+
+function orderChildRows(childRows: Row[]) {
+  if (props.serverSide) return childRows
+
+  return sortTableRows(childRows, { columns: resolvedColumns.value, ...columnSettings.value, sort: sort.value })
+}
+
+const { tableSections, displayedRows } = useTableSections(visibleRows, {
+  columns: resolvedColumns,
+  columnSettings,
+  groupBy: () => props.groupBy,
+  groupLabel: () => props.groupLabel,
+  childrenKey: () => props.childrenKey,
+  hasRowDetails: () => slots.expanded !== undefined,
+  expandedRowKeys: expandedRows,
+  collapsedGroupKeys: collapsedGroups,
+  findRowKey,
+  isRowAutoExpanded,
+  orderChildRows,
+})
+
 const { selectionState, isRowSelected, isRowSelectable, toggleRow, toggleAllRows } = useRowSelection(
-  visibleRows,
+  displayedRows,
   selectedRows,
   { rowKey: resolvedRowKey, isRowSelectable: (row) => props.isRowSelectable?.(row) ?? true },
 )
@@ -224,6 +315,7 @@ interface RenderedColumn {
 
 const renderedColumns = computed<RenderedColumn[]>(() => [
   ...(props.selectable ? [{ key: selectionColumnKey }] : []),
+  ...(slots.expanded ? [{ key: detailsColumnKey }] : []),
   ...resolvedColumns.value.map((column) => ({ key: column.key, column })),
 ])
 
@@ -262,6 +354,37 @@ const columnLayouts = computed(() =>
 
 const emptyCellClass = computed(() =>
   tableSlots.value.emptyCell({ isFirstColumn: true, isLastColumn: true, class: props.ui?.emptyCell }),
+)
+
+const leadingControlColumnCount = computed(() => renderedColumns.value.filter(({ column }) => !column).length)
+
+const groupHeaderColumnSpan = computed(() => leadingControlColumnCount.value + 1)
+
+const groupTotalColumnLayouts = computed(() => columnLayouts.value.slice(groupHeaderColumnSpan.value))
+
+const groupHeaderCellClass = computed(() =>
+  tableSlots.value.cell({
+    isFirstColumn: true,
+    isLastColumn: groupTotalColumnLayouts.value.length === 0,
+    class: tableSlots.value.groupHeaderCell({ class: props.ui?.groupHeaderCell }),
+  }),
+)
+
+const groupTotalCellClasses = computed(() =>
+  groupTotalColumnLayouts.value.map((columnLayout) =>
+    tableSlots.value.cell({
+      ...columnLayout.cellVariants,
+      class: tableSlots.value.groupTotalCell({ class: props.ui?.groupTotalCell }),
+    }),
+  ),
+)
+
+const detailsCellClass = computed(() =>
+  tableSlots.value.cell({
+    isFirstColumn: true,
+    isLastColumn: true,
+    class: tableSlots.value.detailsCell({ class: props.ui?.detailsCell }),
+  }),
 )
 
 const showsSkeletonRows = computed(() => props.loading && props.rows.length === 0)
@@ -308,23 +431,108 @@ function resolveRowClass(row: Row) {
   })
 }
 
-function resolveCellClass(columnLayout: (typeof columnLayouts.value)[number], row: Row) {
+type ColumnLayout = (typeof columnLayouts.value)[number]
+
+function isRowDetailsOpen(row: Row) {
+  return slots.expanded !== undefined && expandedRows.value.includes(findRowKey(row) as RowKey)
+}
+
+function resolveCellClass(columnLayout: ColumnLayout, row: Row) {
   const { column } = columnLayout
+  const isFollowedByDetails = isRowDetailsOpen(row)
 
-  if (typeof column?.cellClass !== 'function') return columnLayout.cellClass
+  if (typeof column?.cellClass !== 'function' && !isFollowedByDetails) return columnLayout.cellClass
 
-  return tableSlots.value.cell({ ...columnLayout.cellVariants, class: [props.ui?.cell, column.cellClass(row)] })
+  const rowCellClass = typeof column?.cellClass === 'function' ? column.cellClass(row) : column?.cellClass
+
+  return tableSlots.value.cell({
+    ...columnLayout.cellVariants,
+    isFollowedByDetails,
+    class: [props.ui?.cell, rowCellClass],
+  })
 }
 
-function createCellSlotProps(row: Row, column: TableColumn<Row>, rowIndex: number) {
-  return {
-    row,
-    column,
-    rowIndex,
-    value: readCellValue(row, column),
-    formattedValue: formatCellValue(row, column, columnSettings.value),
+function isTreeColumn(columnLayout: ColumnLayout) {
+  return isTreeTable.value && columnLayout.column !== undefined && columnLayout.column === resolvedColumns.value[0]
+}
+
+function findDetailsRowId(row: Row) {
+  return `${tableId}-${findRowKey(row)}-details`
+}
+
+function toggleRowKey(rowKeys: RowKey[], row: Row, shouldInclude: boolean) {
+  const toggledRowKey = findRowKey(row) as RowKey
+  const otherRowKeys = rowKeys.filter((rowKey) => rowKey !== toggledRowKey)
+
+  return shouldInclude ? [...otherRowKeys, toggledRowKey] : otherRowKeys
+}
+
+function toggleRowDetails(row: Row) {
+  expandedRows.value = toggleRowKey(expandedRows.value, row, !isRowDetailsOpen(row))
+}
+
+function toggleRowChildren(displayRow: TableDisplayRow<Row>) {
+  const rowKey = findRowKey(displayRow.row)
+  const keptCollapsedRowKeys = new Set(collapsedRowKeysWhileFiltering.value)
+
+  if (displayRow.isExpanded) keptCollapsedRowKeys.add(rowKey)
+  else keptCollapsedRowKeys.delete(rowKey)
+
+  collapsedRowKeysWhileFiltering.value = keptCollapsedRowKeys
+  expandedRows.value = toggleRowKey(expandedRows.value, displayRow.row, !displayRow.isExpanded)
+}
+
+function toggleGroup(groupKey: string) {
+  collapsedGroups.value = collapsedGroups.value.includes(groupKey)
+    ? collapsedGroups.value.filter((collapsedGroupKey) => collapsedGroupKey !== groupKey)
+    : [...collapsedGroups.value, groupKey]
+}
+
+function formatGroupTotal(groupRows: Row[], column: TableColumn<Row> | undefined) {
+  if (!column) return ''
+
+  return formatColumnValue(aggregateColumnValues(groupRows, column, columnSettings.value), column, columnSettings.value)
+}
+
+function resolveToggleIconClass(isCollapsed: boolean) {
+  return isCollapsed ? 'rtl:-scale-x-100' : undefined
+}
+
+const TableCellContent: FunctionalComponent<{ sectionItem: TableSectionItem<Row>; column: TableColumn<Row> }> = ({
+  sectionItem,
+  column,
+}) => {
+  const { row } = sectionItem.displayRow
+  const cellValue = readCellValue(row, column)
+  const formattedValue = formatCellValue(row, column, columnSettings.value)
+  const cellSlot = slots[`${column.key}-cell`]
+
+  if (cellSlot) {
+    return cellSlot({ row, column, rowIndex: sectionItem.rowIndex, value: cellValue, formattedValue }) as never
   }
+
+  if (column.type === 'boolean' && !column.format) {
+    return [
+      h(cellValue ? Check : Minus, {
+        'aria-hidden': 'true',
+        'class': tableSlots.value.booleanIcon({ isTruthy: Boolean(cellValue), class: props.ui?.booleanIcon }),
+      }),
+      h('span', { class: 'sr-only' }, formattedValue),
+    ]
+  }
+
+  if (column.maxWidth) {
+    return h(TableCellText, {
+      text: formattedValue,
+      maxWidth: column.maxWidth,
+      textClass: tableSlots.value.cellText({ class: props.ui?.cellText }),
+    })
+  }
+
+  return h('bdi', formattedValue)
 }
+
+TableCellContent.props = ['sectionItem', 'column']
 
 function isFromInteractiveElement(clickEvent: MouseEvent) {
   const clickedElement = clickEvent.target
@@ -372,14 +580,18 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
               "
               :class="columnLayout.headerCellClass"
             >
+              <span v-if="columnLayout.key === detailsColumnKey" class="sr-only">{{ detailsColumnLabel }}</span>
+
               <KCheckbox
-                v-if="!columnLayout.column"
+                v-else-if="columnLayout.key === selectionColumnKey"
                 :label="selectAllLabel"
                 :model-value="selectionState === 'all'"
                 :indeterminate="selectionState === 'some'"
                 hide-label
                 @update:model-value="toggleAllRows"
               />
+
+              <template v-else-if="!columnLayout.column" />
 
               <slot
                 v-else-if="slots[`${columnLayout.key}-header`]"
@@ -439,9 +651,10 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
             >
               <span :class="columnLayout.skeletonContentClass">
                 <span
-                  v-if="!columnLayout.column"
+                  v-if="columnLayout.key === selectionColumnKey"
                   :class="tableSlots.skeletonCheckbox({ class: ui?.skeletonCheckbox })"
                 />
+                <template v-else-if="!columnLayout.column" />
                 <span
                   v-else
                   :class="
@@ -463,61 +676,124 @@ function emitCellClick(row: Row, column: TableColumn<Row> | undefined, clickEven
           </tr>
         </tbody>
 
-        <tbody v-else :class="tableSlots.body({ class: ui?.body })">
-          <tr
-            v-for="(row, rowIndex) in visibleRows"
-            :key="findRowKey(row)"
-            :style="rowHeightStyle"
-            :class="resolveRowClass(row)"
-            @click="emitRowClick(row, $event)"
-            @dblclick="emitRowDoubleClick(row, $event)"
+        <template v-else>
+          <tbody
+            v-for="tableSection in tableSections"
+            :key="tableSection.sectionKey"
+            :class="tableSlots.body({ class: ui?.body })"
           >
-            <td
-              v-for="columnLayout in columnLayouts"
-              :key="columnLayout.key"
-              :class="resolveCellClass(columnLayout, row)"
-              @click="emitCellClick(row, columnLayout.column, $event)"
-            >
-              <KCheckbox
-                v-if="!columnLayout.column"
-                :label="selectRowLabel(findRowLabel(row))"
-                :model-value="isRowSelected(row)"
-                :disabled="!isRowSelectable(row)"
-                hide-label
-                @update:model-value="(shouldSelect: boolean) => toggleRow(row, shouldSelect)"
-              />
+            <tr v-if="tableSection.group">
+              <th scope="rowgroup" :colspan="groupHeaderColumnSpan" :class="groupHeaderCellClass">
+                <span :class="tableSlots.groupHeader({ class: ui?.groupHeader })">
+                  <KButton
+                    :label="toggleGroupLabel(tableSection.group.label, tableSection.group.isCollapsed)"
+                    :leading-icon="tableSection.group.isCollapsed ? ChevronRight : ChevronDown"
+                    :aria-expanded="!tableSection.group.isCollapsed"
+                    :ui="{ leadingIcon: resolveToggleIconClass(tableSection.group.isCollapsed) }"
+                    variant="ghost"
+                    color="gray"
+                    size="3xs"
+                    square
+                    @click="toggleGroup(tableSection.group.groupKey)"
+                  />
+                  {{ tableSection.group.label }}
+                  <span :class="tableSlots.groupCount({ class: ui?.groupCount })">
+                    {{ tableSection.group.rows.length }}
+                  </span>
+                </span>
+              </th>
+              <td
+                v-for="(columnLayout, totalColumnIndex) in groupTotalColumnLayouts"
+                :key="columnLayout.key"
+                :class="groupTotalCellClasses[totalColumnIndex]"
+              >
+                <bdi>{{ formatGroupTotal(tableSection.group.rows, columnLayout.column) }}</bdi>
+              </td>
+            </tr>
 
-              <slot
-                v-else-if="slots[`${columnLayout.key}-cell`]"
-                :name="`${columnLayout.key}-cell`"
-                v-bind="createCellSlotProps(row, columnLayout.column, rowIndex)"
-              />
+            <template v-for="sectionItem in tableSection.items" :key="sectionItem.itemKey">
+              <tr
+                v-if="sectionItem.kind === 'row'"
+                :style="rowHeightStyle"
+                :class="resolveRowClass(sectionItem.row)"
+                @click="emitRowClick(sectionItem.row, $event)"
+                @dblclick="emitRowDoubleClick(sectionItem.row, $event)"
+              >
+                <td
+                  v-for="columnLayout in columnLayouts"
+                  :key="columnLayout.key"
+                  :class="resolveCellClass(columnLayout, sectionItem.row)"
+                  @click="emitCellClick(sectionItem.row, columnLayout.column, $event)"
+                >
+                  <KCheckbox
+                    v-if="columnLayout.key === selectionColumnKey"
+                    :label="selectRowLabel(findRowLabel(sectionItem.row))"
+                    :model-value="isRowSelected(sectionItem.row)"
+                    :disabled="!isRowSelectable(sectionItem.row)"
+                    hide-label
+                    @update:model-value="(shouldSelect: boolean) => toggleRow(sectionItem.row, shouldSelect)"
+                  />
 
-              <template v-else-if="columnLayout.column.type === 'boolean' && !columnLayout.column.format">
-                <component
-                  :is="readCellValue(row, columnLayout.column) ? Check : Minus"
-                  aria-hidden="true"
-                  :class="
-                    tableSlots.booleanIcon({
-                      isTruthy: Boolean(readCellValue(row, columnLayout.column)),
-                      class: ui?.booleanIcon,
-                    })
-                  "
-                />
-                <span class="sr-only">{{ formatCellValue(row, columnLayout.column, columnSettings) }}</span>
-              </template>
+                  <KButton
+                    v-else-if="columnLayout.key === detailsColumnKey"
+                    :label="
+                      toggleRowDetailsLabel(
+                        findRowLabel(sectionItem.row),
+                        isRowDetailsOpen(sectionItem.row),
+                      )
+                    "
+                    :leading-icon="isRowDetailsOpen(sectionItem.row) ? ChevronDown : ChevronRight"
+                    :aria-expanded="isRowDetailsOpen(sectionItem.row)"
+                    :aria-controls="
+                      isRowDetailsOpen(sectionItem.row) ? findDetailsRowId(sectionItem.row) : undefined
+                    "
+                    :ui="{ leadingIcon: resolveToggleIconClass(!isRowDetailsOpen(sectionItem.row)) }"
+                    variant="ghost"
+                    color="gray"
+                    size="3xs"
+                    square
+                    @click="toggleRowDetails(sectionItem.row)"
+                  />
 
-              <TableCellText
-                v-else-if="columnLayout.column.maxWidth"
-                :text="formatCellValue(row, columnLayout.column, columnSettings)"
-                :max-width="columnLayout.column.maxWidth"
-                :text-class="tableSlots.cellText({ class: ui?.cellText })"
-              />
+                  <span
+                    v-else-if="columnLayout.column && isTreeColumn(columnLayout)"
+                    :class="tableSlots.treeCell({ class: ui?.treeCell })"
+                    :style="{ paddingInlineStart: `${sectionItem.displayRow.depth * 1.5}rem` }"
+                  >
+                    <KButton
+                      v-if="sectionItem.displayRow.hasChildren"
+                      :label="
+                        toggleRowChildrenLabel(findRowLabel(sectionItem.row), sectionItem.displayRow.isExpanded)
+                      "
+                      :leading-icon="sectionItem.displayRow.isExpanded ? ChevronDown : ChevronRight"
+                      :aria-expanded="sectionItem.displayRow.isExpanded"
+                      :ui="{ leadingIcon: resolveToggleIconClass(!sectionItem.displayRow.isExpanded) }"
+                      variant="ghost"
+                      color="gray"
+                      size="3xs"
+                      square
+                      @click="toggleRowChildren(sectionItem.displayRow)"
+                    />
+                    <span v-else :class="tableSlots.treeSpacer({ class: ui?.treeSpacer })" />
+                    <TableCellContent :section-item="sectionItem" :column="columnLayout.column" />
+                  </span>
 
-              <bdi v-else>{{ formatCellValue(row, columnLayout.column, columnSettings) }}</bdi>
-            </td>
-          </tr>
-        </tbody>
+                  <TableCellContent
+                    v-else-if="columnLayout.column"
+                    :section-item="sectionItem"
+                    :column="columnLayout.column"
+                  />
+                </td>
+              </tr>
+
+              <tr v-else :id="findDetailsRowId(sectionItem.row)">
+                <td :colspan="columnLayouts.length" :class="detailsCellClass">
+                  <slot name="expanded" :row="sectionItem.row" />
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </template>
       </table>
 
       <div v-if="loading && !showsSkeletonRows" :class="tableSlots.loadingOverlay({ class: ui?.loadingOverlay })">

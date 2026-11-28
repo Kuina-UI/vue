@@ -314,3 +314,211 @@ describe('KTable', () => {
     })
   })
 })
+
+describe('KTable structure', () => {
+  function mountStructuredTable(tableProps: Record<string, unknown> = {}, tableSlots: Partial<Slots> = {}) {
+    const expandedRows = ref<TableRowKey[]>([])
+    const collapsedGroups = ref<string[]>([])
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp({
+      render: () =>
+        h(
+          KTable as Component,
+          {
+            'columns': transactionColumns,
+            'rows': transactions,
+            'caption': 'Recent transactions',
+            'locale': 'en-US',
+            ...tableProps,
+            'expandedRows': expandedRows.value,
+            'onUpdate:expandedRows': (nextExpandedRows: TableRowKey[]) => {
+              expandedRows.value = nextExpandedRows
+            },
+            'collapsedGroups': collapsedGroups.value,
+            'onUpdate:collapsedGroups': (nextCollapsedGroups: string[]) => {
+              collapsedGroups.value = nextCollapsedGroups
+            },
+          },
+          tableSlots,
+        ),
+    })
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    return {
+      expandedRows,
+      collapsedGroups,
+      appRoot,
+      findButton: (buttonLabel: string) =>
+        [...appRoot.querySelectorAll<HTMLButtonElement>('tbody button')].find(
+          (tableButton) =>
+            tableButton.textContent?.trim() === buttonLabel || tableButton.getAttribute('aria-label') === buttonLabel,
+        ),
+      readFirstColumn: () =>
+        [...appRoot.querySelectorAll('tbody tr')].map((bodyRow) =>
+          bodyRow.querySelector('td, th')?.textContent?.trim(),
+        ),
+    }
+  }
+
+  describe('row details', () => {
+    it('adds a toggle that opens the details of a row under it', async () => {
+      const { expandedRows, appRoot, findButton } = mountStructuredTable(
+        {},
+        { expanded: ({ row }: { row: Transaction }) => [h('p', `Details of ${row.merchant}`)] },
+      )
+
+      expect(appRoot.querySelectorAll('thead th')).toHaveLength(4)
+      expect(appRoot.querySelector('thead th .sr-only')?.textContent).toBe('Details')
+
+      const toggleButton = findButton('Show details for Acme Corp')!
+      toggleButton.click()
+      await flushVueUpdates()
+
+      const detailsRow = appRoot.querySelector('tbody tr[id]')
+
+      expect(expandedRows.value).toEqual(['txn-2'])
+      expect(detailsRow?.textContent).toBe('Details of Acme Corp')
+      expect(findButton('Hide details for Acme Corp')?.getAttribute('aria-controls')).toBe(detailsRow?.id)
+      expect(findButton('Hide details for Acme Corp')?.getAttribute('aria-expanded')).toBe('true')
+    })
+  })
+
+  describe('groups', () => {
+    const groupedColumns: TableColumn<Transaction>[] = [
+      { key: 'merchant', label: 'Merchant' },
+      { key: 'category', label: 'Category', format: (category) => String(category).toUpperCase() },
+      { key: 'amount', label: 'Amount', type: 'decimal', aggregate: 'sum' },
+    ]
+
+    it('groups rows by a column, with a label, a count and totals', () => {
+      const { appRoot } = mountStructuredTable({ columns: groupedColumns, groupBy: 'category' })
+      const groupHeaders = [...appRoot.querySelectorAll('tbody th[scope="rowgroup"]')]
+
+      expect(appRoot.querySelectorAll('tbody')).toHaveLength(3)
+      expect(groupHeaders.map((groupHeader) => groupHeader.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'FOOD 2',
+        'SALARY 1',
+        'SUBSCRIPTIONS 1',
+      ])
+      expect(appRoot.querySelector('tbody tr td:last-child')?.textContent?.trim()).toBe('-22.17')
+    })
+
+    it('collapses a group and names it with a function of your own', async () => {
+      const { collapsedGroups, appRoot, findButton } = mountStructuredTable({
+        columns: groupedColumns,
+        groupBy: 'category',
+        groupLabel: (category: unknown, categoryRows: Transaction[]) => `${String(category)} (${categoryRows.length})`,
+      })
+
+      findButton('Collapse food (2)')?.click()
+      await flushVueUpdates()
+
+      expect(collapsedGroups.value).toEqual(['food'])
+      expect(appRoot.querySelectorAll('tbody')[0]?.querySelectorAll('tr')).toHaveLength(1)
+    })
+  })
+
+  describe('tree', () => {
+    interface Account {
+      id: string
+      name: string
+      balance: number
+      children?: Account[]
+    }
+
+    const accounts: Account[] = [
+      {
+        id: 'assets',
+        name: 'Assets',
+        balance: 12000,
+        children: [
+          { id: 'checking', name: 'Checking', balance: 2000 },
+          {
+            id: 'savings',
+            name: 'Savings',
+            balance: 10000,
+            children: [{ id: 'holiday-fund', name: 'Holiday fund', balance: 1500 }],
+          },
+        ],
+      },
+      { id: 'liabilities', name: 'Liabilities', balance: -800 },
+    ]
+
+    const accountColumns: TableColumn<Account>[] = [
+      { key: 'name', label: 'Name' },
+      { key: 'balance', label: 'Balance', type: 'number', sortable: true },
+    ]
+
+    it('shows children under an expanded row, indented one level deeper', async () => {
+      const { expandedRows, appRoot, findButton, readFirstColumn } = mountStructuredTable({
+        columns: accountColumns,
+        rows: accounts,
+      })
+
+      expect(readFirstColumn()).toEqual(['Assets', 'Liabilities'])
+
+      findButton('Expand Assets')?.click()
+      await flushVueUpdates()
+
+      expect(expandedRows.value).toEqual(['assets'])
+      expect(readFirstColumn()).toEqual(['Assets', 'Checking', 'Savings', 'Liabilities'])
+      expect(appRoot.querySelectorAll<HTMLElement>('tbody td span[style]')[1]?.style.paddingInlineStart).toBe('1.5rem')
+    })
+
+    it('opens the rows that lead to a child found by the search, and sorts children too', async () => {
+      const searchedTable = mountStructuredTable({ columns: accountColumns, rows: accounts, searchQuery: 'holiday' })
+
+      expect(searchedTable.readFirstColumn()).toEqual(['Assets', 'Checking', 'Savings', 'Holiday fund'])
+
+      const sortedTable = mountStructuredTable({
+        columns: accountColumns,
+        rows: accounts,
+        sort: [{ key: 'balance', direction: 'descending' }],
+      })
+      sortedTable.findButton('Expand Assets')?.click()
+      await flushVueUpdates()
+
+      expect(sortedTable.readFirstColumn()).toEqual(['Assets', 'Savings', 'Checking', 'Liabilities'])
+    })
+  })
+})
+
+describe('KTable pages with filters written in the template', () => {
+  it('keeps the asked page when the parent renders again with an equal filter object', async () => {
+    const page = ref(1)
+    const categoryFilter = ref<string>()
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp({
+      render: () =>
+        h(KTable as Component, {
+          'columns': transactionColumns,
+          'rows': transactions,
+          'caption': 'Recent transactions',
+          'rowsPerPage': 2,
+          'columnFilters': { category: categoryFilter.value },
+          'page': page.value,
+          'onUpdate:page': (nextPage: number) => {
+            page.value = nextPage
+          },
+        }),
+    })
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    page.value = 2
+    await flushVueUpdates()
+
+    expect(page.value).toBe(2)
+    expect(appRoot.querySelector('tbody td')?.textContent?.trim()).toBe('Streamly')
+
+    categoryFilter.value = 'food'
+    await flushVueUpdates()
+
+    expect(page.value).toBe(1)
+  })
+})

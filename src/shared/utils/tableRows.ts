@@ -1,6 +1,7 @@
 import type { TableColumn, TableColumnFilters, TableColumnSettings, TableSort } from '../types/table'
 import { normalizeSearchText } from './normalizeSearchText'
 import { compareRowsOnColumn, formatCellValue, isEmptyCellValue, readCellValue } from './tableColumns'
+import { hasMatchingDescendant } from './tableTree'
 import { warnInDevelopment } from './warnInDevelopment'
 
 export interface TableRowFiltering<Row> extends TableColumnSettings {
@@ -8,6 +9,7 @@ export interface TableRowFiltering<Row> extends TableColumnSettings {
   searchQuery?: string
   searchMatcher?: (row: Row, searchQuery: string) => boolean
   columnFilters?: TableColumnFilters
+  childrenKey?: string
 }
 
 export interface TableRowSorting<Row> extends TableColumnSettings {
@@ -65,12 +67,21 @@ function matchesColumnFilters<Row>(row: Row, rowFiltering: TableRowFiltering<Row
   })
 }
 
-/** Keep the rows that match the search, in any searchable column, and every column filter. */
-export function filterTableRows<Row>(rows: Row[], rowFiltering: TableRowFiltering<Row>) {
+export function hasActiveRowFiltering<Row>(rowFiltering: TableRowFiltering<Row>) {
+  const hasSearchQuery = normalizeSearchText(rowFiltering.searchQuery ?? '') !== ''
+  const hasColumnFilter = Object.values(rowFiltering.columnFilters ?? {}).some(
+    (filterValue) => !isEmptyFilterValue(filterValue),
+  )
+
+  return hasSearchQuery || hasColumnFilter
+}
+
+/** Build the test that tells whether one row, on its own, matches the search and every column filter. */
+export function createRowMatcher<Row>(rowFiltering: TableRowFiltering<Row>) {
   const searchQuery = rowFiltering.searchQuery ?? ''
   const normalizedQuery = normalizeSearchText(searchQuery)
 
-  return rows.filter((row) => {
+  return (row: Row) => {
     const matchesSearch =
       !normalizedQuery ||
       (rowFiltering.searchMatcher
@@ -78,7 +89,16 @@ export function filterTableRows<Row>(rows: Row[], rowFiltering: TableRowFilterin
         : matchesSearchQuery(row, normalizedQuery, rowFiltering))
 
     return matchesSearch && matchesColumnFilters(row, rowFiltering)
-  })
+  }
+}
+
+/** Keep the rows that match the search and every column filter; in a tree, a row also stays for a matching child. */
+export function filterTableRows<Row>(rows: Row[], rowFiltering: TableRowFiltering<Row>) {
+  const matchesRow = createRowMatcher(rowFiltering)
+
+  return rows.filter(
+    (row) => matchesRow(row) || hasMatchingDescendant(row, rowFiltering.childrenKey, matchesRow),
+  )
 }
 
 /** Sort rows by each sort entry in turn, keeping the original order between equal rows. */
@@ -100,6 +120,15 @@ export function sortTableRows<Row>(rows: Row[], rowSorting: TableRowSorting<Row>
 
     return 0
   })
+}
+
+/** Turn the search, the filters and the sort into text, so an equal object written again changes nothing. */
+export function createRowQueryKey(
+  searchQuery: string | undefined,
+  columnFilters?: TableColumnFilters,
+  sort?: TableSort,
+) {
+  return JSON.stringify([searchQuery ?? '', columnFilters ?? {}, sort ?? []])
 }
 
 export function countTablePages(rowCount: number, rowsPerPage: number | undefined) {

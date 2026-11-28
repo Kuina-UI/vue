@@ -61,6 +61,25 @@ describe('useTableRows', () => {
     expect(lastPage.value).toBe(3)
   })
 
+  it('keeps the page when the filters are rebuilt with the same values, like a parent rendering again', async () => {
+    const page = ref(1)
+    const parentRenderCount = ref(0)
+    runInScope(() =>
+      useTableRows(transactions, {
+        columns: transactionColumns,
+        columnFilters: () => ({ merchant: parentRenderCount.value < 0 ? 'never' : undefined }),
+        page,
+        rowsPerPage: 2,
+      }),
+    )
+
+    page.value = 3
+    parentRenderCount.value++
+    await nextTick()
+
+    expect(page.value).toBe(3)
+  })
+
   it('leaves server rows as they come, and builds columns when none are given', () => {
     const { visibleRows, resolvedColumns } = runInScope(() =>
       useTableRows(transactions, { searchQuery: 'nothing matches', rowsPerPage: 2, serverSide: true }),

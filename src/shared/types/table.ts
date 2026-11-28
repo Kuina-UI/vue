@@ -36,6 +36,8 @@ export type TableColumnTypes = Record<string, TableColumnType>
 
 export type BuiltInTableColumnTypeName = 'text' | 'number' | 'decimal' | 'percentage' | 'date' | 'boolean'
 
+export type TableAggregate<Row> = 'sum' | 'average' | 'count' | 'min' | 'max' | ((rows: Row[]) => unknown)
+
 export interface TableColumn<Row = Record<string, unknown>> {
   key: string
   label?: string
@@ -56,6 +58,7 @@ export interface TableColumn<Row = Record<string, unknown>> {
   wrap?: boolean
   headerClass?: ClassNameValue
   cellClass?: ClassNameValue | ((row: Row) => ClassNameValue)
+  aggregate?: TableAggregate<Row>
 }
 
 export type TableRowColor = 'success' | 'warning' | 'danger' | 'info'

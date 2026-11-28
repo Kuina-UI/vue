@@ -34,6 +34,13 @@ export const tableTheme = tv({
     cell: '',
     cellText: 'inline-block truncate align-middle',
     booleanIcon: 'inline-block size-4 align-[-3px]',
+    treeCell: 'flex items-center gap-1',
+    treeSpacer: 'size-5.5 shrink-0',
+    groupHeaderCell: 'font-semibold',
+    groupHeader: 'flex items-center gap-1',
+    groupCount: 'font-normal text-muted',
+    groupTotalCell: 'font-semibold whitespace-nowrap tabular-nums',
+    detailsCell: 'pt-0 pb-4',
     emptyCell: 'py-8 text-center text-muted',
     skeletonCell: '',
     skeletonContent: 'flex h-6 items-center',
@@ -131,6 +138,9 @@ export const tableTheme = tv({
     isTruthy: {
       false: { booleanIcon: 'text-muted' },
     },
+    isFollowedByDetails: {
+      true: { cell: 'border-b-0' },
+    },
   },
   compoundVariants: [
     {
@@ -163,6 +173,7 @@ export const tableTheme = tv({
     usesTabularNumbers: false,
     isSorted: false,
     isTruthy: true,
+    isFollowedByDetails: false,
   },
 })
 
