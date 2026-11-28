@@ -1,3 +1,5 @@
+export { KPagination } from './blocks/pagination'
+export type { PaginationProps } from './blocks/pagination'
 export { KTable } from './blocks/table'
 export type {
   TableCellClickPayload,
