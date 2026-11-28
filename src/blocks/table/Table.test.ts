@@ -816,6 +816,11 @@ describe('KTable interactions', () => {
     }
   }
 
+  async function settleLazyTableParts() {
+    await vi.dynamicImportSettled()
+    await flushVueUpdates()
+  }
+
   function placeRowsInColumn(rowHeight: number) {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function placeElement(
       this: HTMLElement,
@@ -882,6 +887,20 @@ describe('KTable interactions', () => {
     })
   })
 
+  describe('parts loaded on demand', () => {
+    it('shows a column hint as plain text, then as a tooltip trigger once the tooltip loads', async () => {
+      const { appRoot } = mountInteractiveTable({
+        columns: [{ key: 'category', label: 'Category', hint: 'Where the money goes' }, ...budgetColumns.slice(1)],
+      })
+
+      expect(appRoot.querySelector('thead th')?.textContent?.trim()).toBe('Category')
+
+      await settleLazyTableParts()
+
+      expect(appRoot.querySelector('thead th .decoration-dotted')?.textContent?.trim()).toBe('Category')
+    })
+  })
+
   describe('row menu', () => {
     it('opens the menu of a row at the pointer on a right click and highlights the row', async () => {
       const rowMenu = vi.fn((budgetLine: BudgetLine) => [{ label: `Edit ${budgetLine.category}` }])
@@ -894,7 +913,7 @@ describe('KTable interactions', () => {
       })
 
       findBodyRow('transport').querySelector('td')!.dispatchEvent(contextMenuEvent)
-      await flushVueUpdates()
+      await settleLazyTableParts()
 
       expect(contextMenuEvent.defaultPrevented).toBe(true)
       expect(document.body.textContent).toContain('Edit Transport')
@@ -924,9 +943,10 @@ describe('KTable interactions', () => {
 
     it('shows the preview of a hovered row after a short delay', async () => {
       const { findBodyRow } = mountInteractiveTable({}, previewSlots)
+      await settleLazyTableParts()
 
       findBodyRow('leisure').dispatchEvent(new PointerEvent('pointerenter'))
-      await flushVueUpdates()
+      await settleLazyTableParts()
       findBodyRow('leisure').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
       await new Promise((resolve) => setTimeout(resolve, 200))
       await flushVueUpdates()
@@ -939,7 +959,7 @@ describe('KTable interactions', () => {
       const { findBodyRow } = mountInteractiveTable({ selectable: true }, previewSlots)
 
       findBodyRow('housing').dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-      await flushVueUpdates()
+      await settleLazyTableParts()
 
       expect(document.body.textContent).toContain('Preview of Housing')
     })

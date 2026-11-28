@@ -130,13 +130,20 @@ export type TableSlots<Row> = {
 
 <script setup lang="ts" generic="Row, RowKey extends TableRowKey = TableRowKey">
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, GripVertical, Minus } from 'lucide-vue-next'
-import { computed, type FunctionalComponent, h, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
-import { KMenu } from '../../components/menu'
+import {
+  computed,
+  defineAsyncComponent,
+  type FunctionalComponent,
+  h,
+  onMounted,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { KButton } from '../../elements/button'
 import { KCheckbox } from '../../elements/checkbox'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
-import { KPopover } from '../../elements/popover'
-import { KTooltip } from '../../elements/tooltip'
 import { useRowSelection } from '../../shared/composables/useRowSelection'
 import { useTableRows } from '../../shared/composables/useTableRows'
 import type { FloatingPoint } from '../../shared/types/floating-position'
@@ -156,11 +163,17 @@ import { toggleColumnSort } from '../../shared/utils/toggleColumnSort'
 import { isDevelopmentBuild, warnInDevelopment } from '../../shared/utils/warnInDevelopment'
 import { tableTheme } from './table.theme'
 import TableCellText from './TableCellText.vue'
+import { loadTableTooltip, TableTooltip } from './TableTooltip'
 import { useLoadMoreTrigger } from './useLoadMoreTrigger'
 import { usePinnedColumnOffsets } from './usePinnedColumnOffsets'
 import { useRowReorder } from './useRowReorder'
 import { useRowVirtualizer } from './useRowVirtualizer'
 import { type TableSection, type TableSectionItem, useTableSections } from './useTableSections'
+
+const loadRowMenu = () => import('../../components/menu').then((menuModule) => menuModule.KMenu)
+const loadRowPreviewPopover = () => import('../../elements/popover').then((popoverModule) => popoverModule.KPopover)
+const RowMenu = defineAsyncComponent(loadRowMenu)
+const RowPreviewPopover = defineAsyncComponent(loadRowPreviewPopover)
 
 const props = withDefaults(defineProps<TableProps<Row>>(), {
   rows: () => [],
@@ -396,6 +409,17 @@ watch(
 )
 
 onMounted(() => {
+  if (props.rowMenu) void loadRowMenu()
+  if (slots['row-preview']) void loadRowPreviewPopover()
+
+  watch(
+    () => displayedDataColumns.value.some((column) => column.hint !== undefined || column.maxWidth !== undefined),
+    (needsTooltip) => {
+      if (needsTooltip) void loadTableTooltip()
+    },
+    { immediate: true },
+  )
+
   const scroller = scrollerElement.value
 
   if (isVirtualized.value && scroller && getComputedStyle(scroller).maxHeight === 'none') {
@@ -999,7 +1023,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
 
               <span v-else-if="columnLayout.column.hideLabel" class="sr-only">{{ columnLayout.column.label }}</span>
 
-              <KTooltip v-else-if="columnLayout.column.sortable" :content="columnLayout.column.hint">
+              <TableTooltip v-else-if="columnLayout.column.sortable" :content="columnLayout.column.hint">
                 <button
                   type="button"
                   :class="tableSlots.sortButton({ align: columnLayout.cellVariants.align, class: ui?.sortButton })"
@@ -1023,9 +1047,9 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
                     {{ findSortEntry(columnLayout.column)?.priority }}
                   </span>
                 </button>
-              </KTooltip>
+              </TableTooltip>
 
-              <KTooltip
+              <TableTooltip
                 v-else-if="columnLayout.column.hint"
                 :label="columnLayout.column.label"
                 :content="columnLayout.column.hint"
@@ -1297,7 +1321,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
       <div role="status" class="sr-only">{{ rowMovedMessage }}</div>
     </template>
 
-    <KMenu
+    <RowMenu
       v-if="rowMenuTarget"
       v-model:open="isRowMenuOpen"
       :label="rowMenuLabel(findRowLabel(rowMenuTarget.row))"
@@ -1306,7 +1330,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
       width="sm"
     />
 
-    <KPopover
+    <RowPreviewPopover
       v-if="slots['row-preview'] && rowPreviewTarget"
       v-model:open="isRowPreviewOpen"
       :anchor="rowPreviewTarget.element"
@@ -1320,6 +1344,6 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
       <template #content>
         <slot name="row-preview" :row="rowPreviewTarget.row" />
       </template>
-    </KPopover>
+    </RowPreviewPopover>
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
-import { KTooltip } from '../../elements/tooltip'
+import { TableTooltip } from './TableTooltip'
 
 defineProps<{
   text: string
@@ -18,9 +18,9 @@ function measureWhetherTextIsCut(pointerEvent: PointerEvent) {
 </script>
 
 <template>
-  <KTooltip :content="isTextCut ? text : undefined" align="start">
+  <TableTooltip :content="isTextCut ? text : undefined" align="start">
     <span :class="textClass" :style="{ maxWidth }" @pointerenter="measureWhetherTextIsCut">
       <bdi>{{ text }}</bdi>
     </span>
-  </KTooltip>
+  </TableTooltip>
 </template>
