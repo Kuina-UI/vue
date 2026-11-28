@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import type {
   FloatingAlign,
+  FloatingAnchor,
   FloatingPlacement,
   FloatingPosition,
   FloatingPositionContext,
@@ -20,6 +21,8 @@ import type {
 import { computeFloatingPosition } from '../utils/computeFloatingPosition'
 
 type MaybeElement = HTMLElement | null | undefined
+
+type MaybeAnchor = FloatingAnchor | null | undefined
 
 export interface FloatingPositionOptions {
   open: MaybeRefOrGetter<boolean>
@@ -51,6 +54,13 @@ function measureContainingBlockOrigin(floatingElement: HTMLElement, strategy: Fl
   }
 }
 
+/** Find the page element an anchor belongs to, to follow its size and scroll; a bare point has none. */
+function findAnchorPageElement(anchor: MaybeAnchor) {
+  if (!anchor) return undefined
+
+  return anchor instanceof HTMLElement ? anchor : anchor.contextElement
+}
+
 function roundToDevicePixel(coordinate: number) {
   return Math.round(coordinate * window.devicePixelRatio) / window.devicePixelRatio
 }
@@ -66,7 +76,7 @@ function isSameFloatingPosition(currentPosition: FloatingPosition | undefined, n
 
 /** Keep a floating element, such as a dropdown panel, placed against its anchor while it is open. */
 export function useFloatingPosition(
-  anchorElement: MaybeRefOrGetter<MaybeElement>,
+  floatingAnchor: MaybeRefOrGetter<MaybeAnchor>,
   floatingElement: MaybeRefOrGetter<MaybeElement>,
   options: FloatingPositionOptions,
 ) {
@@ -83,7 +93,7 @@ export function useFloatingPosition(
   }))
 
   function updatePosition() {
-    const anchor = toValue(anchorElement)
+    const anchor = toValue(floatingAnchor)
     const floating = toValue(floatingElement)
 
     if (!toValue(options.open) || !anchor || !floating) return
@@ -130,21 +140,24 @@ export function useFloatingPosition(
       return
     }
 
-    const anchor = toValue(anchorElement)
+    const anchorPageElement = findAnchorPageElement(toValue(floatingAnchor))
 
-    if (anchor && scrolledTarget instanceof Node && scrolledTarget.contains(anchor)) updatePosition()
+    if (anchorPageElement && scrolledTarget instanceof Node && scrolledTarget.contains(anchorPageElement)) {
+      updatePosition()
+    }
   }
 
   onMounted(() => {
     watch(
-      () => [toValue(options.open), toValue(anchorElement), toValue(floatingElement)] as const,
+      () => [toValue(options.open), toValue(floatingAnchor), toValue(floatingElement)] as const,
       ([isOpen, anchor, floating], _previousState, onCleanup) => {
         if (!isOpen || !anchor || !floating) return
 
         updatePosition()
 
         const sizeObserver = new ResizeObserver(() => updatePosition())
-        sizeObserver.observe(anchor)
+        const anchorPageElement = findAnchorPageElement(anchor)
+        if (anchorPageElement) sizeObserver.observe(anchorPageElement)
         sizeObserver.observe(floating)
 
         window.addEventListener('scroll', updatePositionOnAnchorScroll, { capture: true, passive: true })

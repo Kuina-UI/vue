@@ -410,6 +410,44 @@ describe('KMenu', () => {
     })
   })
 
+  describe('anchor', () => {
+    it('opens at a point with no trigger, moves the focus in and gives it back on Escape', async () => {
+      const focusedBeforeOpen = document.createElement('button')
+      document.body.append(focusedBeforeOpen)
+      focusedBeforeOpen.focus()
+      const { isOpen, outsideElement, findPanel } = mountMenu({ anchor: { x: 120, y: 80 } })
+
+      expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull()
+
+      isOpen.value = true
+      await flushVueUpdates()
+
+      expect(findPanel()?.style.left).toBe('120px')
+      expect(findPanel()?.style.top).toBe('80px')
+      expect(findPanel()?.contains(document.activeElement)).toBe(true)
+
+      pressKey('Escape')
+      await flushVueUpdates()
+
+      expect(isOpen.value).toBe(false)
+      expect(document.activeElement).toBe(focusedBeforeOpen)
+      expect(outsideElement.isConnected).toBe(true)
+    })
+
+    it('keeps a custom trigger when an anchor is given', () => {
+      const { findTrigger } = mountMenu(
+        { anchor: { x: 0, y: 0 } },
+        {
+          trigger: ({ triggerAttributes }: { triggerAttributes: Record<string, unknown> }) => [
+            h('button', triggerAttributes, 'More'),
+          ],
+        },
+      )
+
+      expect(findTrigger().textContent).toBe('More')
+    })
+  })
+
   describe('typeahead', () => {
     it('moves to the next item starting with the typed letter', async () => {
       const { findTrigger, findMenuItem } = mountMenu()

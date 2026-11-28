@@ -21,6 +21,18 @@ export interface BoxRect extends BoxSize {
   y: number
 }
 
+export interface VirtualFloatingAnchor {
+  getBoundingClientRect: () => BoxRect
+  contextElement?: HTMLElement
+}
+
+export type FloatingAnchor = HTMLElement | VirtualFloatingAnchor
+
+export interface FloatingPoint {
+  x: number
+  y: number
+}
+
 export interface FloatingPositionContext {
   anchorRect: BoxRect
   floatingSize: BoxSize

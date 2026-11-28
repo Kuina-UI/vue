@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { useFloatingPosition } from '../../shared/composables/useFloatingPosition'
+import type { FloatingAnchor } from '../../shared/types/floating-position'
 import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
 import { createTypeaheadSearch } from '../../shared/utils/createTypeaheadSearch'
 import { flipFloatingPosition } from '../../shared/utils/flipFloatingPosition'
@@ -20,7 +21,7 @@ const props = defineProps<{
   panelId: string
   label: string
   entries: MenuEntry[]
-  anchorElement: HTMLElement | null | undefined
+  anchor: FloatingAnchor | null | undefined
   side: NonNullable<MenuProps['side']>
   align: NonNullable<MenuProps['align']>
   width: NonNullable<MenuProps['width']>
@@ -46,7 +47,7 @@ let submenuCloseTimer: ReturnType<typeof setTimeout> | undefined
 
 const panelPositionModifiers = computed(() => (menuContext.menuSettings.value.flip ? [flipFloatingPosition()] : []))
 
-const { floatingStyles, floatingPlacement, isPositioned } = useFloatingPosition(() => props.anchorElement, menuPanel, {
+const { floatingStyles, floatingPlacement, isPositioned } = useFloatingPosition(() => props.anchor, menuPanel, {
   open: true,
   side: () => props.side,
   align: () => props.align,
@@ -360,7 +361,7 @@ onBeforeUnmount(() => clearTimeout(submenuCloseTimer))
         :panel-id="submenuId"
         :label="openSubmenu.menuItem.label"
         :entries="openSubmenu.menuItem.submenu"
-        :anchor-element="submenuAnchorElement"
+        :anchor="submenuAnchorElement"
         side="right"
         align="start"
         width="auto"

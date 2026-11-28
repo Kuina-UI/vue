@@ -4,7 +4,7 @@ type MaybeElement = HTMLElement | null | undefined
 
 interface OutsidePointerDownOptions {
   active: MaybeRefOrGetter<boolean>
-  onDismiss: () => void
+  onDismiss: (pointerEvent: PointerEvent) => void
 }
 
 /** Call onDismiss when a pointer goes down outside the given elements, while active. */
@@ -19,7 +19,7 @@ export function useDismissOnOutsidePointerDown(
 
     const isInsidePointerDown = insideElements.some((insideElement) => toValue(insideElement)?.contains(pointerTarget))
 
-    if (!isInsidePointerDown) options.onDismiss()
+    if (!isInsidePointerDown) options.onDismiss(pointerEvent)
   }
 
   onMounted(() => {

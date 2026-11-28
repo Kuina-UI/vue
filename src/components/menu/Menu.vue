@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Component } from 'vue'
 import type { ButtonProps } from '../../elements/button'
-import type { FloatingStrategy } from '../../shared/types/floating-position'
+import type { FloatingAnchor, FloatingPoint, FloatingStrategy } from '../../shared/types/floating-position'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { MenuSlotName, MenuThemeVariants } from './menu.theme'
 
@@ -52,6 +52,7 @@ export interface MenuProps {
   label: string
   items: MenuEntry[]
   trigger?: MenuTriggerProps
+  anchor?: FloatingAnchor | FloatingPoint
   side?: MenuThemeVariants['side']
   align?: MenuThemeVariants['align']
   width?: MenuThemeVariants['width']
@@ -65,11 +66,12 @@ export interface MenuProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef, useId, useTemplateRef } from 'vue'
+import { computed, onMounted, provide, shallowRef, useId, useSlots, useTemplateRef, watch } from 'vue'
 import { KButton } from '../../elements/button'
 import { useApplePlatform } from '../../shared/composables/useApplePlatform'
 import { useDismissOnOutsidePointerDown } from '../../shared/composables/useDismissOnOutsidePointerDown'
 import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
+import { isFloatingPoint, resolveFloatingAnchor } from '../../shared/utils/resolveFloatingAnchor'
 import MenuPanel from './MenuPanel.vue'
 import { type MenuFocusRequest, type MenuFocusTarget, menuContextKey } from './menuContext'
 import { menuTheme } from './menu.theme'
@@ -91,6 +93,15 @@ const menuRoot = useTemplateRef<HTMLElement>('menuRoot')
 const menuLayer = useTemplateRef<HTMLElement>('menuLayer')
 const rootFocusRequest = shallowRef<MenuFocusRequest>()
 const usesApplePlatform = useApplePlatform()
+const menuSlots = useSlots()
+let isOpeningFromTrigger = false
+let elementFocusedBeforeOpen: HTMLElement | undefined
+
+const isAnchoredToPoint = computed(() => Boolean(props.anchor && isFloatingPoint(props.anchor)))
+
+const rendersTrigger = computed(() => Boolean(menuSlots.trigger) || !props.anchor)
+
+const panelAnchor = computed(() => (props.anchor ? resolveFloatingAnchor(props.anchor) : menuRoot.value))
 
 const menuSettings = computed(() => ({
   ui: props.ui,
@@ -108,13 +119,14 @@ function findTriggerFocusTarget() {
 
 function openMenu(focusTarget: MenuFocusTarget) {
   rootFocusRequest.value = { focusTarget }
+  isOpeningFromTrigger = true
   isOpen.value = true
 }
 
 function closeMenu({ restoreFocus }: { restoreFocus: boolean }) {
   isOpen.value = false
 
-  if (restoreFocus) findTriggerFocusTarget()?.focus()
+  if (restoreFocus) (findTriggerFocusTarget() ?? elementFocusedBeforeOpen)?.focus()
 }
 
 function toggleMenuFromTrigger(clickEvent: MouseEvent) {
@@ -171,11 +183,27 @@ useDismissOnOutsidePointerDown([menuRoot, menuLayer], {
   active: isOpen,
   onDismiss: () => closeMenu({ restoreFocus: false }),
 })
+
+onMounted(() => {
+  watch(
+    isOpen,
+    (isNowOpen) => {
+      if (!isNowOpen) return
+
+      elementFocusedBeforeOpen = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+
+      if (!isOpeningFromTrigger) rootFocusRequest.value = { focusTarget: 'panel' }
+
+      isOpeningFromTrigger = false
+    },
+    { immediate: true },
+  )
+})
 </script>
 
 <template>
   <div ref="menuRoot" :class="menuRootClass">
-    <slot name="trigger" v-bind="triggerSlotProps">
+    <slot v-if="rendersTrigger" name="trigger" v-bind="triggerSlotProps">
       <KButton
         v-bind="{ ...trigger, ...triggerSlotProps.triggerAttributes }"
         :label="label"
@@ -190,11 +218,11 @@ useDismissOnOutsidePointerDown([menuRoot, menuLayer], {
           :panel-id="menuId"
           :label="label"
           :entries="items"
-          :anchor-element="menuRoot"
+          :anchor="panelAnchor"
           :side="side"
           :align="align"
           :width="width"
-          :side-offset="6"
+          :side-offset="isAnchoredToPoint ? 0 : 6"
           :align-offset="0"
           :focus-request="rootFocusRequest"
         />
