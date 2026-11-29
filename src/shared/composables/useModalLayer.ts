@@ -6,6 +6,7 @@ export interface ModalLayerOptions {
   isOpen: MaybeRefOrGetter<boolean>
   layerElement: Readonly<Ref<HTMLElement | null>>
   panelElement: Readonly<Ref<HTMLElement | null>>
+  returnFocusTarget?: () => HTMLElement | undefined
 }
 
 const inertHolderCounts = new Map<Element, number>()
@@ -50,8 +51,11 @@ export function useModalLayer(layerOptions: ModalLayerOptions) {
       (layerElement, _previousLayerElement, onCleanup) => {
         if (!layerElement) return
 
-        const elementFocusedBeforeOpen =
-          document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+        const focusedPageElement =
+          document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+            ? document.activeElement
+            : undefined
+        const elementFocusedBeforeOpen = focusedPageElement ?? layerOptions.returnFocusTarget?.()
 
         if (layerElement.parentElement === document.body) document.body.append(layerElement)
 

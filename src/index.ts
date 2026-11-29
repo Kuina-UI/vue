@@ -27,6 +27,8 @@ export type {
   DateRangePickerSlots,
   DateRangeShortcut,
 } from './components/date-picker'
+export { KModal } from './components/dialog'
+export type { DialogCloseButton, ModalProps, ModalSlotProps, ModalSlots } from './components/dialog'
 export { extractMenuShortcuts, KMenu } from './components/menu'
 export type {
   MenuEntry,
