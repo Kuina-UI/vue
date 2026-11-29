@@ -1,9 +1,9 @@
 <script lang="ts">
-import type { VNode } from 'vue'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { DialogContentSlotName } from './dialog-content.theme'
 import type { DialogCloseButton, DialogContentSlotProps } from './DialogContent.vue'
 import type { ModalSlotName, ModalThemeVariants } from './modal.theme'
+import type { DialogSlots } from './useDialog'
 
 export interface ModalProps {
   title?: string
@@ -22,35 +22,14 @@ export interface ModalProps {
 
 export type ModalSlotProps = DialogContentSlotProps
 
-export interface ModalSlots {
-  default?: () => VNode[]
-  header?: (headerSlotProps: ModalSlotProps) => unknown
-  title?: () => unknown
-  description?: () => unknown
-  actions?: (actionsSlotProps: ModalSlotProps) => unknown
-  body?: (bodySlotProps: ModalSlotProps) => unknown
-  footer?: (footerSlotProps: ModalSlotProps) => unknown
-  content?: (contentSlotProps: ModalSlotProps) => unknown
-}
+export type ModalSlots = DialogSlots
 </script>
 
 <script setup lang="ts">
-import {
-  cloneVNode,
-  type ComponentPublicInstance,
-  computed,
-  createCommentVNode,
-  shallowRef,
-  useAttrs,
-  useId,
-  useTemplateRef,
-} from 'vue'
-import { useModalLayer } from '../../shared/composables/useModalLayer'
-import { provideSurface } from '../../shared/composables/useSurface'
-import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
-import { findFirstRenderedVNode } from '../../shared/utils/findFirstRenderedVNode'
+import { computed, useAttrs, useTemplateRef } from 'vue'
 import DialogContent from './DialogContent.vue'
 import { modalTheme } from './modal.theme'
+import { createDialogTransitionClasses, useDialog } from './useDialog'
 
 defineOptions({ inheritAttrs: false })
 
@@ -72,17 +51,29 @@ const isOpen = defineModel<boolean>('open', { default: false })
 const slots = defineSlots<ModalSlots>()
 const panelAttributes = useAttrs()
 
-const modalId = useId()
-const titleId = `${modalId}-title`
-const descriptionId = `${modalId}-description`
-const layerElement = useTemplateRef<HTMLElement>('layerElement')
-const panelElement = useTemplateRef<HTMLElement>('panelElement')
-const triggerElement = shallowRef<HTMLElement>()
-const isShaking = shallowRef(false)
-
-provideSurface('widget')
-
-useModalLayer({ isOpen, layerElement, panelElement, returnFocusTarget: () => triggerElement.value })
+const {
+  dialogId,
+  titleId,
+  descriptionId,
+  hasTitle,
+  hasDescription,
+  isLayerShown,
+  isShaking,
+  openDialog,
+  closeDialog,
+  shakeDialog,
+  handlePanelKeydown,
+  dismissDialogFromOverlay,
+  hideClosedLayer,
+  renderDialogTrigger,
+} = useDialog({
+  isOpen,
+  dialogProps: props,
+  dialogSlots: slots,
+  layerElement: useTemplateRef<HTMLElement>('layerElement'),
+  panelElement: useTemplateRef<HTMLElement>('panelElement'),
+  onClosePrevented: () => emit('closePrevented'),
+})
 
 const modalSlots = computed(() =>
   modalTheme({
@@ -90,95 +81,39 @@ const modalSlots = computed(() =>
     fullscreen: props.fullscreen,
     translucent: props.translucent,
     shaking: isShaking.value,
+    closing: !isOpen.value,
   }),
 )
 
-const hasTitle = computed(() => !slots.content && Boolean(props.title || slots.title))
+const overlayTransitionClasses = computed(() => createDialogTransitionClasses(modalSlots.value, props.ui, 'overlay'))
 
-const hasDescription = computed(() => !slots.content && Boolean(props.description || slots.description))
+const panelTransitionClasses = computed(() => createDialogTransitionClasses(modalSlots.value, props.ui, 'panel'))
 
-function openModal() {
-  isOpen.value = true
+function finishClosing() {
+  hideClosedLayer()
+  emit('afterClose')
 }
 
-function closeModal() {
-  isOpen.value = false
-}
-
-function shakeModal() {
-  isShaking.value = false
-  requestAnimationFrame(() => {
-    isShaking.value = true
-  })
-}
-
-function dismissModal() {
-  if (props.dismissible) {
-    closeModal()
-    return
-  }
-
-  emit('closePrevented')
-  shakeModal()
-}
-
-const dismissModalFromKeys = createShortcutHandler({
-  escape: { handler: dismissModal, allowInEditable: true },
-})
-
-function handlePanelKeydown(keyboardEvent: KeyboardEvent) {
-  if (!keyboardEvent.defaultPrevented) dismissModalFromKeys(keyboardEvent)
-}
-
-function dismissModalFromOverlay(pointerEvent: PointerEvent) {
-  if (pointerEvent.button === 0) dismissModal()
-}
-
-function captureTriggerElement(triggerReference: Element | ComponentPublicInstance | null) {
-  const triggerRoot = triggerReference instanceof Element ? triggerReference : triggerReference?.$el
-
-  triggerElement.value = triggerRoot instanceof HTMLElement ? triggerRoot : undefined
-}
-
-function renderModalTrigger() {
-  const triggerVNode = findFirstRenderedVNode(slots.default?.() ?? [])
-
-  if (!triggerVNode) return createCommentVNode('')
-
-  return cloneVNode(
-    triggerVNode,
-    {
-      'ref': captureTriggerElement,
-      'aria-haspopup': 'dialog',
-      'aria-expanded': isOpen.value,
-      'aria-controls': isOpen.value ? modalId : undefined,
-      'onClick': openModal,
-    },
-    true,
-  )
-}
-
-defineExpose({ open: openModal, close: closeModal, shake: shakeModal })
+defineExpose({ open: openDialog, close: closeDialog, shake: shakeDialog })
 </script>
 
 <template>
-  <component :is="renderModalTrigger()" />
+  <component :is="renderDialogTrigger()" />
 
   <Teleport to="body">
-    <Transition
-      :leave-active-class="modalSlots.layerLeaving({ class: ui?.layerLeaving })"
-      :leave-to-class="modalSlots.layerLeft({ class: ui?.layerLeft })"
-      @after-enter="emit('afterOpen')"
-      @after-leave="emit('afterClose')"
-    >
-      <div v-if="isOpen" ref="layerElement" :class="modalSlots.layer({ class: ui?.layer })">
+    <div v-if="isLayerShown" ref="layerElement" :class="modalSlots.layer({ class: ui?.layer })">
+      <Transition appear v-bind="overlayTransitionClasses">
         <div
+          v-if="isOpen"
           aria-hidden="true"
           :class="modalSlots.overlay({ class: ui?.overlay })"
-          @pointerdown.self="dismissModalFromOverlay"
+          @pointerdown.self="dismissDialogFromOverlay"
         />
+      </Transition>
+      <Transition appear v-bind="panelTransitionClasses" @after-enter="emit('afterOpen')" @after-leave="finishClosing">
         <div
-          :id="modalId"
+          v-if="isOpen"
+          :id="dialogId"
           ref="panelElement"
           v-bind="panelAttributes"
           :role="alert ? 'alertdialog' : 'dialog'"
@@ -189,7 +124,7 @@ defineExpose({ open: openModal, close: closeModal, shake: shakeModal })
           :class="modalSlots.panel({ class: [ui?.panel, props.class] })"
           @keydown="handlePanelKeydown"
         >
-          <slot v-if="slots.content" name="content" :close="closeModal" />
+          <slot v-if="slots.content" name="content" :close="closeDialog" />
           <DialogContent
             v-else
             :title-id="titleId"
@@ -200,7 +135,7 @@ defineExpose({ open: openModal, close: closeModal, shake: shakeModal })
             :close="close"
             :close-label="closeLabel"
             :ui="ui"
-            @close="closeModal"
+            @close="closeDialog"
           >
             <template v-if="slots.header" #header="headerSlotProps">
               <slot name="header" v-bind="headerSlotProps" />
@@ -222,7 +157,7 @@ defineExpose({ open: openModal, close: closeModal, shake: shakeModal })
             </template>
           </DialogContent>
         </div>
-      </div>
-    </Transition>
+      </Transition>
+    </div>
   </Teleport>
 </template>

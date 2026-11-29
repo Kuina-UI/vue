@@ -24,7 +24,7 @@ export interface DialogContentProps {
 
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { KButton } from '../../elements/button'
 import { dialogContentTheme } from './dialog-content.theme'
 
@@ -53,6 +53,8 @@ const hasHeader = computed(() => Boolean(slots.header || hasTitle.value || hasDe
 
 const closeButtonProps = computed(() => (typeof props.close === 'object' ? props.close : {}))
 
+const isBodyScrolled = shallowRef(false)
+
 const contentSlots = computed(() =>
   dialogContentTheme({
     dividers: props.dividers,
@@ -65,6 +67,10 @@ const contentSlots = computed(() =>
 
 function requestClose() {
   emit('close')
+}
+
+function trackBodyScroll(scrollEvent: Event) {
+  isBodyScrolled.value = (scrollEvent.currentTarget as HTMLElement).scrollTop > 0
 }
 </script>
 
@@ -85,7 +91,12 @@ function requestClose() {
     </slot>
   </div>
 
-  <div v-if="slots.body" :class="contentSlots.body({ class: ui?.body })">
+  <div
+    v-if="slots.body"
+    :data-scrolled="isBodyScrolled || undefined"
+    :class="contentSlots.body({ class: ui?.body })"
+    @scroll.passive="trackBodyScroll"
+  >
     <slot name="body" :close="requestClose" />
   </div>
 

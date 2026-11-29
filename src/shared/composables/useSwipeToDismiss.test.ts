@@ -92,4 +92,17 @@ describe('useSwipeToDismiss', () => {
     expect(findPanel().style.transform).toBe('')
     expect(onDismiss).not.toHaveBeenCalled()
   })
+
+  it('lets a pointer select text instead of moving the panel', () => {
+    const { onDismiss, findPanel, findText } = mountSwipeablePanel()
+
+    vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'Filt' } as Selection)
+    swipe(findText(), [
+      { x: 100, y: 450 },
+      { x: 100, y: 700 },
+    ])
+
+    expect(findPanel().style.transform).toBe('')
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
 })

@@ -72,8 +72,9 @@ export function useSwipeToDismiss(swipeOptions: SwipeToDismissOptions) {
 
     if (!isSwiping) {
       if (
-        swipeMeasure.crossDistance > swipeStartDistance &&
-        swipeMeasure.crossDistance > swipeMeasure.closingDistance
+        (swipeMeasure.crossDistance > swipeStartDistance &&
+          swipeMeasure.crossDistance > swipeMeasure.closingDistance) ||
+        window.getSelection()?.toString()
       ) {
         stopSwipe()
         return
