@@ -34,7 +34,7 @@ export interface InputSlots {
 </script>
 
 <script setup lang="ts">
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { computed, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
 import { useMaskedFieldModel } from '../../shared/composables/useMaskedFieldModel'
 import { focusInputFromContainer } from './focusInputFromContainer'

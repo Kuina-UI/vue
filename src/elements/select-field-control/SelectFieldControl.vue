@@ -42,7 +42,7 @@ export interface SelectFieldControlSlots {
 </script>
 
 <script setup lang="ts">
-import { CircleAlert, X } from 'lucide-vue-next'
+import { CircleAlert, X } from '@lucide/vue'
 import { useSurface } from '../../shared/composables/useSurface'
 import { computed, useTemplateRef } from 'vue'
 import { selectFieldControlTheme } from './select-field-control.theme'

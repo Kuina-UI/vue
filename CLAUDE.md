@@ -29,7 +29,7 @@ Architecture inspirée de FSD : couches, slices, API publique.
 - `<script setup lang="ts">`, props typées.
 - Tout est développé dans le projet, sans librairie de composants headless (Reka UI, Radix, Headless UI…) : le comportement interactif (clavier, focus, ARIA) de select, menu, dialog, switch… est écrit ici.
 - Compatible SSR : aucun accès à `window` ou `document` en dehors de `onMounted`, IDs générés avec `useId()`.
-- Icônes : `lucide-vue-next`.
+- Icônes : `@lucide/vue`.
 - `vue` (3.5+) et `tailwindcss` (4+) sont des `peerDependencies`, jamais des dépendances.
 
 ## Classes des composants

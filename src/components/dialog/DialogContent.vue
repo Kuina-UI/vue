@@ -23,7 +23,7 @@ export interface DialogContentProps {
 </script>
 
 <script setup lang="ts">
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { computed, shallowRef } from 'vue'
 import { KButton } from '../../elements/button'
 import { dialogContentTheme } from './dialog-content.theme'

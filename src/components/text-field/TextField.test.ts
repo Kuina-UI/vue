@@ -1,4 +1,4 @@
-import { Search } from 'lucide-vue-next'
+import { Search } from '@lucide/vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { provideSurface } from '../../shared/composables/useSurface'

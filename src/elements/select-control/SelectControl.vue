@@ -34,7 +34,7 @@ export interface SelectControlSlots {
 </script>
 
 <script setup lang="ts">
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { selectControlTheme } from './select-control.theme'
 

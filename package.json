@@ -53,9 +53,9 @@
     "vue": "^3.5.0"
   },
   "dependencies": {
+    "@lucide/vue": "^1.83.0",
     "@nuxt/kit": "^4.6.4",
     "@tailwindcss/vite": "^4.3.5",
-    "lucide-vue-next": "^1.0.0",
     "tailwind-variants": "^4.0.2"
   },
   "devDependencies": {

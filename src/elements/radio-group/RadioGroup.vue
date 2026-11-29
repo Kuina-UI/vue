@@ -25,7 +25,7 @@ export interface RadioGroupProps {
 </script>
 
 <script setup lang="ts">
-import { CircleAlert } from 'lucide-vue-next'
+import { CircleAlert } from '@lucide/vue'
 import { computed, useId } from 'vue'
 import { useCustomColor } from '../../shared/composables/useCustomColor'
 import { radioGroupTheme } from './radio-group.theme'

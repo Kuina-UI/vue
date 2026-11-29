@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, ChevronRight } from 'lucide-vue-next'
+import { Check, ChevronRight } from '@lucide/vue'
 import { computed } from 'vue'
 import { KButton } from '../../elements/button'
 import { formatShortcut } from '../../shared/utils/formatShortcut'

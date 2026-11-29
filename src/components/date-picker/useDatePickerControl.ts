@@ -1,4 +1,4 @@
-import { Calendar, ChevronsUpDown } from 'lucide-vue-next'
+import { Calendar, ChevronsUpDown } from '@lucide/vue'
 import { type Component, computed, type Ref, useId } from 'vue'
 import { type CalendarLabelOptions, useCalendarLabels } from '../../shared/composables/useCalendarLabels'
 import { useDatePickerPopover } from './useDatePickerPopover'

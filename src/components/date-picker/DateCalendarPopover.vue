@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check } from 'lucide-vue-next'
+import { Check } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { KButton } from '../../elements/button'
 import type { DateOrDateRange, Weekday } from '../../shared/types/calendar'

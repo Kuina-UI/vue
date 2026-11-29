@@ -67,7 +67,7 @@ export interface SelectSlots<SourceOption> {
 </script>
 
 <script setup lang="ts" generic="SourceOption = SelectOption, ValueKey extends string = 'value', Multiple extends boolean = false">
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { computed, type Ref, useTemplateRef } from 'vue'
 import { type AvatarProps, KAvatar } from '../../elements/avatar'
 import { KLoadingIndicator } from '../../elements/loading-indicator'

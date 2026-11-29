@@ -19,7 +19,7 @@ export interface PaginationProps {
 </script>
 
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { computed, shallowRef, useId, watch } from 'vue'
 import { KSelect } from '../../components/select'
 import { KButton } from '../../elements/button'

@@ -26,7 +26,7 @@ export interface TextareaProps {
 </script>
 
 <script setup lang="ts">
-import { CircleAlert } from 'lucide-vue-next'
+import { CircleAlert } from '@lucide/vue'
 import { useSurface } from '../../shared/composables/useSurface'
 import { computed } from 'vue'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'

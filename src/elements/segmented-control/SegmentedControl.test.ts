@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutGrid, List } from 'lucide-vue-next'
+import { CalendarDays, LayoutGrid, List } from '@lucide/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { KSegmentedControl, type SegmentedControlOption, type SegmentedControlProps } from '.'

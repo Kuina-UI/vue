@@ -19,7 +19,7 @@ export interface AlertProps {
 </script>
 
 <script setup lang="ts">
-import { CircleCheck, Info, TriangleAlert, X } from 'lucide-vue-next'
+import { CircleCheck, Info, TriangleAlert, X } from '@lucide/vue'
 import { computed, useSlots } from 'vue'
 import { KButton } from '../../elements/button'
 import { alertTheme } from './alert.theme'

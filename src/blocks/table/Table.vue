@@ -129,7 +129,7 @@ export type TableSlots<Row> = {
 </script>
 
 <script setup lang="ts" generic="Row, RowKey extends TableRowKey = TableRowKey">
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, GripVertical, Minus } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, GripVertical, Minus } from '@lucide/vue'
 import {
   computed,
   defineAsyncComponent,

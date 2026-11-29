@@ -20,7 +20,7 @@ export interface SliderHeaderSlots {
 </script>
 
 <script setup lang="ts">
-import { RotateCcw } from 'lucide-vue-next'
+import { RotateCcw } from '@lucide/vue'
 import { computed } from 'vue'
 import { KButton } from '../../elements/button'
 import { KTooltip } from '../../elements/tooltip'

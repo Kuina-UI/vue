@@ -1,4 +1,4 @@
-import { ChevronsUpDown } from 'lucide-vue-next'
+import { ChevronsUpDown } from '@lucide/vue'
 import { type Component, computed, type Ref } from 'vue'
 import { useDismissOnOutsidePointerDown } from '../../shared/composables/useDismissOnOutsidePointerDown'
 import type { SelectOptionEntry } from './selectOptions'

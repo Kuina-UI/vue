@@ -14,7 +14,7 @@ export default defineConfig({
       fileName: (_outputFormat, entryName) => `${entryName}.js`,
     },
     rolldownOptions: {
-      external: ['vue', 'tailwind-variants', 'lucide-vue-next', '@nuxt/kit', '@tailwindcss/vite'],
+      external: ['vue', 'tailwind-variants', '@lucide/vue', '@nuxt/kit', '@tailwindcss/vite'],
       output: { preserveModules: true, preserveModulesRoot: 'src', entryFileNames: '[name].js' },
     },
   },
