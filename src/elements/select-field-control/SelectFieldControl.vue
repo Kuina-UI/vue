@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Component } from 'vue'
+import type { Surface } from '../../shared/types/surface'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { SelectFieldControlSlotName, SelectFieldControlThemeVariants } from './select-field-control.theme'
 
@@ -15,6 +16,7 @@ export interface SelectFieldControlProps {
   size?: SelectFieldControlThemeVariants['size']
   variant?: SelectFieldControlThemeVariants['variant']
   pill?: boolean
+  surface?: Surface
   floatLabel?: SelectFieldControlThemeVariants['floatLabel']
   open?: boolean
   invalid?: boolean
@@ -41,6 +43,7 @@ export interface SelectFieldControlSlots {
 
 <script setup lang="ts">
 import { CircleAlert, X } from 'lucide-vue-next'
+import { useSurface } from '../../shared/composables/useSurface'
 import { computed, useTemplateRef } from 'vue'
 import { selectFieldControlTheme } from './select-field-control.theme'
 
@@ -69,8 +72,11 @@ const fieldState = computed(() => {
   return props.open ? 'open' : 'idle'
 })
 
+const fieldSurface = useSurface(() => props.surface)
+
 const controlSlots = computed(() =>
   selectFieldControlTheme({
+    surface: fieldSurface.value,
     size: props.size,
     variant: props.variant,
     pill: props.pill,

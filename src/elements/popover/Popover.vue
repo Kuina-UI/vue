@@ -59,8 +59,10 @@ import { useDismissOnOutsidePointerDown } from '../../shared/composables/useDism
 import { useFloatingPosition } from '../../shared/composables/useFloatingPosition'
 import { usePointerGraceArea } from '../../shared/composables/usePointerGraceArea'
 import { useShortcuts } from '../../shared/composables/useShortcuts'
+import { provideSurface } from '../../shared/composables/useSurface'
 import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
 import { findFirstRenderedVNode } from '../../shared/utils/findFirstRenderedVNode'
+import { findFocusableElements } from '../../shared/utils/focusableElements'
 import { flipFloatingPosition } from '../../shared/utils/flipFloatingPosition'
 import { isFloatingPoint, resolveFloatingAnchor } from '../../shared/utils/resolveFloatingAnchor'
 import { shiftFloatingPosition } from '../../shared/utils/shiftFloatingPosition'
@@ -88,20 +90,14 @@ const props = withDefaults(defineProps<PopoverProps>(), {
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
+provideSurface('widget')
+
 const slots = defineSlots<PopoverSlots>()
 const forwardedTriggerAttributes = useAttrs()
 
 const viewportCollisionPadding = 20
 const unintentionalClickDuration = 500
 const triggerBlurSettleDuration = 50
-const focusableElementSelector = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ')
 
 const popoverId = useId()
 const popoverKey = Symbol('popover')
@@ -198,10 +194,6 @@ function shakePopover() {
   requestAnimationFrame(() => {
     isShaking.value = true
   })
-}
-
-function findFocusableElements(containerElement: HTMLElement) {
-  return [...containerElement.querySelectorAll<HTMLElement>(focusableElementSelector)]
 }
 
 function isInsidePopover(pageNode: Node) {

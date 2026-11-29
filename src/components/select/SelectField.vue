@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Component } from 'vue'
 import type { FloatingAlign, FloatingSide, FloatingStrategy } from '../../shared/types/floating-position'
+import type { Surface } from '../../shared/types/surface'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { SelectFieldControlSlotName, SelectFieldControlThemeVariants } from '../../elements/select-field-control'
 import type { SelectPanelSlotName } from './select-panel.theme'
@@ -39,6 +40,7 @@ export interface SelectFieldProps<
   size?: SelectFieldControlThemeVariants['size']
   variant?: SelectFieldControlThemeVariants['variant']
   pill?: boolean
+  surface?: Surface
   floatLabel?: SelectFieldControlThemeVariants['floatLabel']
   leadingIcon?: Component
   trailingIcon?: Component | null
@@ -198,6 +200,7 @@ const triggerAttributes = computed(() => {
     :size="size"
     :variant="variant"
     :pill="pill"
+    :surface="surface"
     :float-label="floatLabel"
     :open="isOpen"
     :invalid="isInvalid"

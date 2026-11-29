@@ -1,6 +1,7 @@
 import { Search } from 'lucide-vue-next'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, h, nextTick, ref, type App } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
+import { provideSurface } from '../../shared/composables/useSurface'
 import { KTextField } from '.'
 
 const mountedApps: App[] = []
@@ -101,5 +102,31 @@ describe('KTextField', () => {
 
       expect(fieldInput.value).toBe('18:45')
     })
+  })
+})
+
+describe('KTextField surface', () => {
+  it('cuts the label border with the page color, or with the surface given to it', () => {
+    expect(mountTextField().findLabel()?.className).toContain('from-canvas')
+    expect(mountTextField({ surface: 'widget' }).findLabel()?.className).toContain('from-widget')
+  })
+
+  it('takes the surface a parent provides, like a modal', () => {
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideSurface('widget')
+
+          return () => h(KTextField, { label: 'Merchant' })
+        },
+      }),
+    )
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    expect(appRoot.querySelector('label')?.className).toContain('from-widget')
   })
 })

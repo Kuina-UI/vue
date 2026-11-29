@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Surface } from '../../shared/types/surface'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { TextareaSlotName, TextareaThemeVariants } from './textarea.theme'
 
@@ -13,6 +14,7 @@ export interface TextareaProps {
   variant?: TextareaThemeVariants['variant']
   size?: TextareaThemeVariants['size']
   pill?: boolean
+  surface?: Surface
   floatLabel?: TextareaThemeVariants['floatLabel']
   hint?: string
   errorMessage?: string
@@ -25,6 +27,7 @@ export interface TextareaProps {
 
 <script setup lang="ts">
 import { CircleAlert } from 'lucide-vue-next'
+import { useSurface } from '../../shared/composables/useSurface'
 import { computed } from 'vue'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'
 import { textareaTheme } from './textarea.theme'
@@ -44,8 +47,11 @@ const fieldValue = defineModel<string>()
 
 const { fieldId, hintId, errorMessageId, isInvalid, describingElementId } = useFieldDescription(props)
 
+const fieldSurface = useSurface(() => props.surface)
+
 const textareaSlots = computed(() =>
   textareaTheme({
+    surface: fieldSurface.value,
     variant: props.variant,
     size: props.size,
     pill: props.pill,

@@ -132,6 +132,7 @@ export type {
   TableSortEntry,
   TableValueContext,
 } from './shared/types/table'
+export type { Surface } from './shared/types/surface'
 export type { ValuePath } from './shared/types/value-path'
 export { createMask } from './shared/utils/createMask'
 export { defineTableColumns } from './shared/utils/tableColumns'

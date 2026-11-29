@@ -3,6 +3,7 @@ import type { SelectControlSlotName, SelectControlThemeVariants } from '../../el
 import type { SelectFieldControlSlotName, SelectFieldControlThemeVariants } from '../../elements/select-field-control'
 import type { DateOrDateRange, DateRange, Weekday } from '../../shared/types/calendar'
 import type { FloatingAlign, FloatingSide, FloatingStrategy } from '../../shared/types/floating-position'
+import type { Surface } from '../../shared/types/surface'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { DateCalendarSlotName } from './date-calendar.theme'
 import type { DatePickerSlotName } from './date-picker.theme'
@@ -56,6 +57,7 @@ export interface DatePickerFieldBaseProps extends DatePickerSharedProps {
   floatLabel?: SelectFieldControlThemeVariants['floatLabel']
   size?: SelectFieldControlThemeVariants['size']
   variant?: SelectFieldControlThemeVariants['variant']
+  surface?: Surface
   ui?: Partial<Record<SelectFieldControlSlotName | DatePickerSlotName | DateCalendarSlotName, ClassNameValue>>
 }
 

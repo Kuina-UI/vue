@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Component } from 'vue'
 import type { MaskOptions } from '../../shared/types/mask'
+import type { Surface } from '../../shared/types/surface'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { TextFieldSlotName, TextFieldThemeVariants } from './text-field.theme'
 
@@ -13,6 +14,7 @@ export interface TextFieldProps {
   variant?: TextFieldThemeVariants['variant']
   size?: TextFieldThemeVariants['size']
   pill?: boolean
+  surface?: Surface
   floatLabel?: TextFieldThemeVariants['floatLabel']
   leadingIcon?: Component
   trailingIcon?: Component
@@ -30,6 +32,7 @@ export interface TextFieldProps {
 
 <script setup lang="ts">
 import { CircleAlert } from 'lucide-vue-next'
+import { useSurface } from '../../shared/composables/useSurface'
 import { computed } from 'vue'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'
 import { useMaskedFieldModel } from '../../shared/composables/useMaskedFieldModel'
@@ -63,8 +66,11 @@ const trailingContent = computed(() => {
   return props.trailingIconLabel ? 'iconButton' : 'icon'
 })
 
+const fieldSurface = useSurface(() => props.surface)
+
 const textFieldSlots = computed(() =>
   textFieldTheme({
+    surface: fieldSurface.value,
     variant: props.variant,
     size: props.size,
     pill: props.pill,

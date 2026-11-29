@@ -303,7 +303,7 @@ export const textFieldTheme = tv({
     container: 'relative',
     base: 'peer w-full border bg-field outline-hidden transition-colors placeholder:text-muted',
     label:
-      'pointer-events-none absolute top-0 -translate-y-1/2 bg-linear-to-b from-canvas from-50% to-field to-50% px-1 transition-colors',
+      'pointer-events-none absolute top-0 -translate-y-1/2 bg-linear-to-b from-50% to-field to-50% px-1 transition-colors',
     leadingIcon: 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted',
     trailingIcon: '',
     trailingIconButton:
@@ -315,6 +315,10 @@ export const textFieldTheme = tv({
     errorIcon: 'mt-px size-3.5 shrink-0',
   },
   variants: {
+    surface: {
+      canvas: { label: 'from-canvas' },
+      widget: { label: 'from-widget' },
+    },
     variant: {
       outline: '',
       soft: '',

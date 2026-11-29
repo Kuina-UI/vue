@@ -148,6 +148,7 @@ const datePickerSlots = computed(() => datePickerTheme({ tabularSelection: true 
     :size="size"
     :variant="variant"
     :pill="pill"
+    :surface="surface"
     :float-label="floatLabel"
     :open="isOpen"
     :invalid="isInvalid || isTypedDateRejected"

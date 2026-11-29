@@ -134,7 +134,7 @@ export const textareaTheme = tv({
     container: 'relative',
     base: 'peer block w-full resize-none border bg-field outline-hidden transition-colors placeholder:text-muted',
     label:
-      'pointer-events-none absolute top-0 -translate-y-1/2 bg-linear-to-b from-canvas from-50% to-field to-50% px-1 transition-colors',
+      'pointer-events-none absolute top-0 -translate-y-1/2 bg-linear-to-b from-50% to-field to-50% px-1 transition-colors',
     footer: 'mt-2 flex items-start gap-x-4 text-xs',
     hint: 'text-muted',
     errorMessage: 'flex items-start gap-x-1.5 light:text-red-600 dark:text-red-400',
@@ -142,6 +142,10 @@ export const textareaTheme = tv({
     characterCount: 'ml-auto shrink-0 text-muted tabular-nums',
   },
   variants: {
+    surface: {
+      canvas: { label: 'from-canvas' },
+      widget: { label: 'from-widget' },
+    },
     variant: {
       outline: '',
       soft: '',

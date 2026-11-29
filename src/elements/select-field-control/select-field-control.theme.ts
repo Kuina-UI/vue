@@ -197,12 +197,16 @@ export const selectFieldControlTheme = tv({
     loadingIndicator: '',
     trailingIcon: 'shrink-0 text-muted transition-opacity group-hover:opacity-100',
     label:
-      'pointer-events-none absolute -translate-y-1/2 from-canvas from-50% to-field to-50% px-1 whitespace-nowrap transition-all',
+      'pointer-events-none absolute -translate-y-1/2 from-50% to-field to-50% px-1 whitespace-nowrap transition-all',
     hint: 'mt-2 text-xs text-muted',
     errorMessage: 'mt-2 flex items-start gap-x-1.5 text-xs light:text-red-600 dark:text-red-400',
     errorIcon: 'mt-px size-3.5 shrink-0',
   },
   variants: {
+    surface: {
+      canvas: { label: 'from-canvas' },
+      widget: { label: 'from-widget' },
+    },
     size: selectFieldControlSizeVariants,
     variant: {
       outline: '',
