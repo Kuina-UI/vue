@@ -27,8 +27,9 @@ export type {
   DateRangePickerSlots,
   DateRangeShortcut,
 } from './components/date-picker'
-export { KDrawer, KModal } from './components/dialog'
+export { KDrawer, KModal, useConfirm } from './components/dialog'
 export type {
+  ConfirmOptions,
   DialogCloseButton,
   DrawerProps,
   DrawerSlotProps,
@@ -90,6 +91,7 @@ export { KLoadingDots } from './elements/loading-dots'
 export type { LoadingDotsProps } from './elements/loading-dots'
 export { KLoadingIndicator } from './elements/loading-indicator'
 export type { LoadingIndicatorProps } from './elements/loading-indicator'
+export { KOverlayHost } from './elements/overlay-host'
 export { KPopover } from './elements/popover'
 export type { PopoverContentSlotProps, PopoverProps, PopoverSlots } from './elements/popover'
 export { KRadioGroup } from './elements/radio-group'
@@ -103,6 +105,8 @@ export type { TextLinkProps } from './elements/text-link'
 export { KTooltip } from './elements/tooltip'
 export type { TooltipProps, TooltipSlots } from './elements/tooltip'
 export { useMask } from './shared/composables/useMask'
+export { useOverlay } from './shared/composables/useOverlay'
+export type { OverlayCloseValue, OverlayProps } from './shared/composables/useOverlay'
 export { useRowSelection } from './shared/composables/useRowSelection'
 export type { RowSelectionOptions, RowSelectionState } from './shared/composables/useRowSelection'
 export { useShortcuts } from './shared/composables/useShortcuts'

@@ -119,7 +119,10 @@ export function useDialog(dialogOptions: DialogOptions) {
   }
 
   function dismissDialogFromOverlay(pointerEvent: PointerEvent) {
-    if (pointerEvent.button === 0) dismissDialog()
+    if (pointerEvent.button !== 0) return
+
+    pointerEvent.preventDefault()
+    dismissDialog()
   }
 
   function hideClosedLayer() {

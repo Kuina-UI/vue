@@ -1,5 +1,7 @@
+export type { ConfirmOptions } from './ConfirmDialog.vue'
 export { default as KDrawer } from './Drawer.vue'
 export type { DrawerProps, DrawerSlotProps, DrawerSlots } from './Drawer.vue'
 export { default as KModal } from './Modal.vue'
 export type { ModalProps, ModalSlotProps, ModalSlots } from './Modal.vue'
 export type { DialogCloseButton } from './DialogContent.vue'
+export { useConfirm } from './useConfirm'

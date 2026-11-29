@@ -112,10 +112,14 @@ describe('KModal', () => {
     expect(isOpen.value).toBe(false)
 
     await openFromTrigger(findTrigger())
-    findOverlay().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+
+    const overlayPress = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })
+
+    findOverlay().dispatchEvent(overlayPress)
     await flushVueUpdates()
 
     expect(isOpen.value).toBe(false)
+    expect(overlayPress.defaultPrevented).toBe(true)
   })
 
   it('stays open when it cannot be dismissed, and tells why with a shake', async () => {
