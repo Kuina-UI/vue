@@ -29,6 +29,8 @@ export interface SidebarGroup {
 export interface SidebarProps {
   groups: SidebarGroup[]
   label?: string
+  linkComponent?: Component
+  currentPath?: string
   contained?: boolean
   ui?: Partial<Record<SidebarSlotName, ClassNameValue>>
   class?: ClassNameValue
@@ -44,6 +46,7 @@ export interface SidebarSlots {
 import { computed, onBeforeUnmount, onMounted, provide, shallowRef, useAttrs, watch } from 'vue'
 import { KDrawer } from '../../components/dialog'
 import { useAppRouter } from '../../shared/composables/useAppRouter'
+import { matchesCurrentPath } from '../../shared/utils/matchesCurrentPath'
 import SidebarContent from './SidebarContent.vue'
 import { sidebarContextKey } from './sidebarContext'
 import { sidebarTheme } from './sidebar.theme'
@@ -82,17 +85,39 @@ const drawerUi = computed(() => ({
 }))
 
 function isSidebarLinkActive(sidebarLink: SidebarSubLink) {
-  return sidebarLink.active ?? isLinkDestinationCurrent(sidebarLink)
-}
+  if (sidebarLink.active !== undefined) return sidebarLink.active
+  if (sidebarLink.to !== undefined) return isLinkDestinationCurrent(sidebarLink)
 
-function resolveSidebarLinkHref(sidebarLink: SidebarSubLink) {
-  return resolveLinkHref(sidebarLink)
+  return Boolean(props.currentPath && sidebarLink.href && matchesCurrentPath(sidebarLink.href, props.currentPath))
 }
 
 function selectSidebarLink(clickEvent: MouseEvent, sidebarLink: SidebarSubLink) {
   sidebarLink.onSelect?.(clickEvent)
-  followLinkWithRouter(clickEvent, sidebarLink)
+  if (!props.linkComponent) followLinkWithRouter(clickEvent, sidebarLink)
   isMobileOpened.value = false
+}
+
+function resolveSidebarLinkElement(sidebarLink: SidebarSubLink) {
+  const ariaCurrent = isSidebarLinkActive(sidebarLink) ? 'page' : undefined
+  const selectLink = (clickEvent: MouseEvent) => selectSidebarLink(clickEvent, sidebarLink)
+
+  if (sidebarLink.href === undefined && sidebarLink.to === undefined) {
+    return { tag: 'button', attributes: { 'type': 'button', 'aria-current': ariaCurrent, 'onClick': selectLink } }
+  }
+
+  if (props.linkComponent) {
+    const linkDestination = sidebarLink.to === undefined ? { href: sidebarLink.href } : { to: sidebarLink.to }
+
+    return {
+      tag: props.linkComponent,
+      attributes: { ...linkDestination, 'aria-current': ariaCurrent, 'onClickCapture': selectLink },
+    }
+  }
+
+  return {
+    tag: 'a',
+    attributes: { 'href': resolveLinkHref(sidebarLink), 'aria-current': ariaCurrent, 'onClickCapture': selectLink },
+  }
 }
 
 function isSubLinkListExpanded(sidebarItemKey: string) {
@@ -137,8 +162,7 @@ provide(sidebarContextKey, {
   isSubLinkListExpanded,
   toggleSubLinkList,
   isSidebarLinkActive,
-  resolveSidebarLinkHref,
-  selectSidebarLink,
+  resolveSidebarLinkElement,
 })
 
 function closeMobileSidebarOnDesktop(screenQueryChange: MediaQueryListEvent | MediaQueryList) {

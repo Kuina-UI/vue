@@ -1,4 +1,4 @@
-import { inject, type InjectionKey, type Ref } from 'vue'
+import { type Component, inject, type InjectionKey, type Ref } from 'vue'
 import type { ClassNameValue } from '../../shared/utils/tv'
 import type { SidebarGroup, SidebarSubLink } from './Sidebar.vue'
 import type { sidebarTheme, SidebarSlotName } from './sidebar.theme'
@@ -10,8 +10,12 @@ export interface SidebarContext {
   isSubLinkListExpanded: (sidebarItemKey: string) => boolean
   toggleSubLinkList: (sidebarItemKey: string) => void
   isSidebarLinkActive: (sidebarLink: SidebarSubLink) => boolean
-  resolveSidebarLinkHref: (sidebarLink: SidebarSubLink) => string | undefined
-  selectSidebarLink: (clickEvent: MouseEvent, sidebarLink: SidebarSubLink) => void
+  resolveSidebarLinkElement: (sidebarLink: SidebarSubLink) => SidebarLinkElement
+}
+
+export interface SidebarLinkElement {
+  tag: string | Component
+  attributes: Record<string, unknown>
 }
 
 export const sidebarContextKey: InjectionKey<SidebarContext> = Symbol('sidebarContext')

@@ -1,5 +1,6 @@
 import { getCurrentInstance } from 'vue'
 import type { LinkDestination, RouteTarget } from '../types/link'
+import { matchesCurrentPath } from '../utils/matchesCurrentPath'
 import { warnInDevelopment } from '../utils/warnInDevelopment'
 
 interface AppRouter {
@@ -27,10 +28,7 @@ export function useAppRouter() {
   function isLinkDestinationCurrent(linkDestination: LinkDestination) {
     if (linkDestination.to === undefined || !appRouter) return false
 
-    const destinationPath = appRouter.resolve(linkDestination.to).path
-    const currentPath = appRouter.currentRoute.value.path
-
-    return currentPath === destinationPath || (destinationPath !== '/' && currentPath.startsWith(`${destinationPath}/`))
+    return matchesCurrentPath(appRouter.resolve(linkDestination.to).path, appRouter.currentRoute.value.path)
   }
 
   function followLinkWithRouter(clickEvent: MouseEvent, linkDestination: LinkDestination) {

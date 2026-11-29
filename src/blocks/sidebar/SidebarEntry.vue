@@ -3,7 +3,7 @@ import { ChevronDown } from '@lucide/vue'
 import { computed } from 'vue'
 import { KBadge } from '../../elements/badge'
 import type { SidebarItem } from './Sidebar.vue'
-import { useSidebarContext } from './sidebarContext'
+import { type SidebarLinkElement, useSidebarContext } from './sidebarContext'
 
 const props = defineProps<{
   sidebarItem: SidebarItem
@@ -17,8 +17,7 @@ const {
   isSubLinkListExpanded,
   toggleSubLinkList,
   isSidebarLinkActive,
-  resolveSidebarLinkHref,
-  selectSidebarLink,
+  resolveSidebarLinkElement,
 } = useSidebarContext()
 
 const hasSubLinks = computed(() => Boolean(props.sidebarItem.items?.length))
@@ -37,56 +36,37 @@ const rowHighlight = computed(() => {
   return 'never'
 })
 
-const rowHref = computed(() => (hasSubLinks.value ? undefined : resolveSidebarLinkHref(props.sidebarItem)))
+const rowElement = computed<SidebarLinkElement>(() => {
+  if (!hasSubLinks.value) return resolveSidebarLinkElement(props.sidebarItem)
 
-const rowAttributes = computed(() => {
-  if (hasSubLinks.value) {
-    return {
+  return {
+    tag: 'button',
+    attributes: {
       'type': 'button',
       'aria-expanded': isExpanded.value,
       'aria-controls': isExpanded.value ? props.subLinksId : undefined,
-    }
+      'onClick': () => toggleSubLinkList(props.sidebarItemKey),
+    },
   }
-
-  const ariaCurrent = isActive.value ? 'page' : undefined
-
-  return rowHref.value === undefined
-    ? { 'type': 'button', 'aria-current': ariaCurrent }
-    : { 'href': rowHref.value, 'aria-current': ariaCurrent }
 })
 
 const subLinkRows = computed(() =>
-  (props.sidebarItem.items ?? []).map((sidebarSubLink) => {
-    const subLinkHref = resolveSidebarLinkHref(sidebarSubLink)
-    const isSubLinkActive = isSidebarLinkActive(sidebarSubLink)
-
-    return {
-      sidebarSubLink,
-      tag: subLinkHref === undefined ? 'button' : 'a',
-      attributes:
-        subLinkHref === undefined
-          ? { 'type': 'button', 'aria-current': isSubLinkActive ? 'page' : undefined }
-          : { 'href': subLinkHref, 'aria-current': isSubLinkActive ? 'page' : undefined },
-      class: sidebarSlots.value.subLink({
-        highlight: isSubLinkActive ? 'always' : 'never',
-        class: sidebarUi.value?.subLink,
-      }),
-    }
-  }),
+  (props.sidebarItem.items ?? []).map((sidebarSubLink) => ({
+    sidebarSubLink,
+    element: resolveSidebarLinkElement(sidebarSubLink),
+    class: sidebarSlots.value.subLink({
+      highlight: isSidebarLinkActive(sidebarSubLink) ? 'always' : 'never',
+      class: sidebarUi.value?.subLink,
+    }),
+  })),
 )
-
-function selectRow(clickEvent: MouseEvent) {
-  if (hasSubLinks.value) toggleSubLinkList(props.sidebarItemKey)
-  else selectSidebarLink(clickEvent, props.sidebarItem)
-}
 </script>
 
 <template>
   <component
-    :is="rowHref === undefined ? 'button' : 'a'"
-    v-bind="rowAttributes"
+    :is="rowElement.tag"
+    v-bind="rowElement.attributes"
     :class="sidebarSlots.link({ highlight: rowHighlight, class: sidebarUi?.link })"
-    @click="selectRow"
   >
     <span :class="sidebarSlots.linkIconWrapper({ class: sidebarUi?.linkIconWrapper })">
       <component :is="sidebarItem.icon" :class="sidebarSlots.linkIcon({ class: sidebarUi?.linkIcon })" />
@@ -109,12 +89,7 @@ function selectRow(clickEvent: MouseEvent) {
 
   <ul v-if="isExpanded" :id="subLinksId" :class="sidebarSlots.subLinks({ class: sidebarUi?.subLinks })">
     <li v-for="(subLinkRow, subLinkIndex) in subLinkRows" :key="subLinkIndex">
-      <component
-        :is="subLinkRow.tag"
-        v-bind="subLinkRow.attributes"
-        :class="subLinkRow.class"
-        @click="selectSidebarLink($event, subLinkRow.sidebarSubLink)"
-      >
+      <component :is="subLinkRow.element.tag" v-bind="subLinkRow.element.attributes" :class="subLinkRow.class">
         <span :class="sidebarSlots.subLinkLabel({ class: sidebarUi?.subLinkLabel })">
           {{ subLinkRow.sidebarSubLink.label }}
         </span>

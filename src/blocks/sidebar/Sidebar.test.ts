@@ -1,6 +1,9 @@
 import { CalendarDays, ChartColumn, LayoutGrid, Receipt } from '@lucide/vue'
+import { router as inertiaRouter } from '@inertiajs/core'
+import { Link } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type App, createApp, h, nextTick, ref, shallowRef } from 'vue'
+import { type App, createApp, h, nextTick, ref } from 'vue'
+import { createMemoryHistory, createRouter, type Router, RouterLink } from 'vue-router'
 import { KSidebar, KSidebarProfile, type SidebarGroup } from '.'
 
 const mountedApps: App[] = []
@@ -31,24 +34,19 @@ function createSidebarGroups(): SidebarGroup[] {
   ]
 }
 
-interface FakeRouter {
-  resolve: ReturnType<typeof vi.fn>
-  push: ReturnType<typeof vi.fn>
-  currentRoute: ReturnType<typeof shallowRef<{ path: string }>>
+async function createAppRouter(currentPath: string) {
+  const appRouter = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:pagePath(.*)*', component: { render: () => null } }],
+  })
+
+  await appRouter.push(currentPath)
+  await appRouter.isReady()
+
+  return appRouter
 }
 
-function createFakeRouter(currentPath: string): FakeRouter {
-  return {
-    resolve: vi.fn((routeTarget: string | { path: string }) => {
-      const routePath = typeof routeTarget === 'string' ? routeTarget : routeTarget.path
-      return { path: routePath, href: `/app${routePath}` }
-    }),
-    push: vi.fn(),
-    currentRoute: shallowRef({ path: currentPath }),
-  }
-}
-
-function mountSidebar(sidebarProps: Record<string, unknown> = {}, { appRouter }: { appRouter?: FakeRouter } = {}) {
+function mountSidebar(sidebarProps: Record<string, unknown> = {}, { appRouter }: { appRouter?: Router } = {}) {
   const isOpened = ref(false)
   const isMobileOpened = ref(Boolean(sidebarProps.mobileOpened))
   const appRoot = document.createElement('div')
@@ -77,7 +75,7 @@ function mountSidebar(sidebarProps: Record<string, unknown> = {}, { appRouter }:
       ),
   })
 
-  if (appRouter) app.config.globalProperties.$router = appRouter
+  if (appRouter) app.use(appRouter)
   app.mount(appRoot)
   mountedApps.push(app)
 
@@ -102,6 +100,7 @@ afterEach(() => {
   for (const mountedApp of mountedApps.splice(0)) mountedApp.unmount()
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('KSidebar', () => {
@@ -197,31 +196,35 @@ describe('KSidebar', () => {
     expect(findRow('Reports').className).toMatch(/(^| )light:bg-stone-950\/8( |$)/)
   })
 
-  it('resolves and follows `to` links with the router of the app', () => {
-    const appRouter = createFakeRouter('/bills/2026-11')
+  it('resolves and follows `to` links with Vue Router, the router of Nuxt too', async () => {
+    const appRouter = await createAppRouter('/bills/2026-11')
+    const billsDestination = { path: '/bills', query: { status: 'unpaid' } }
     const sidebarGroups: SidebarGroup[] = [
       {
         items: [
           { label: 'Overview', icon: LayoutGrid, to: '/' },
-          { label: 'Bills', icon: Receipt, to: { path: '/bills' } },
+          { label: 'Bills', icon: Receipt, to: billsDestination },
         ],
       },
     ]
     const { findRow } = mountSidebar({ groups: sidebarGroups }, { appRouter })
 
-    expect(findRow('Bills').getAttribute('href')).toBe('/app/bills')
+    expect(findRow('Bills').getAttribute('href')).toBe(appRouter.resolve(billsDestination).href)
     expect(findRow('Bills').getAttribute('aria-current')).toBe('page')
     expect(findRow('Overview').hasAttribute('aria-current')).toBe(false)
 
     const plainClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
     findRow('Overview').dispatchEvent(plainClick)
+    await vi.waitFor(() => expect(appRouter.currentRoute.value.path).toBe('/'))
+    await flushVueUpdates()
 
     expect(plainClick.defaultPrevented).toBe(true)
-    expect(appRouter.push).toHaveBeenCalledWith('/')
+    expect(findRow('Overview').getAttribute('aria-current')).toBe('page')
+    expect(findRow('Bills').hasAttribute('aria-current')).toBe(false)
   })
 
-  it('lets the browser open a `to` link in a new tab', () => {
-    const appRouter = createFakeRouter('/')
+  it('lets the browser open a `to` link in a new tab', async () => {
+    const appRouter = await createAppRouter('/')
     const { findRow } = mountSidebar(
       { groups: [{ items: [{ label: 'Bills', icon: Receipt, to: '/bills' }] }] },
       { appRouter },
@@ -229,22 +232,93 @@ describe('KSidebar', () => {
     const newTabClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
 
     findRow('Bills').dispatchEvent(newTabClick)
+    await flushVueUpdates()
 
     expect(newTabClick.defaultPrevented).toBe(false)
-    expect(appRouter.push).not.toHaveBeenCalled()
+    expect(appRouter.currentRoute.value.path).toBe('/')
   })
 
-  it('follows the route changes to mark the active link', async () => {
-    const appRouter = createFakeRouter('/')
+  it('hands `to` links to a link component that takes `to`, like RouterLink', async () => {
+    const appRouter = await createAppRouter('/')
     const { findRow } = mountSidebar(
-      { groups: [{ items: [{ label: 'Bills', icon: Receipt, to: '/bills' }] }] },
+      { groups: [{ items: [{ label: 'Bills', icon: Receipt, to: '/bills' }] }], linkComponent: RouterLink },
       { appRouter },
     )
 
-    appRouter.currentRoute.value = { path: '/bills' }
+    expect(findRow('Bills').getAttribute('href')).toBe(appRouter.resolve('/bills').href)
+
+    findRow('Bills').click()
+    await vi.waitFor(() => expect(appRouter.currentRoute.value.path).toBe('/bills'))
     await flushVueUpdates()
 
     expect(findRow('Bills').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('navigates with the Link of Inertia and marks the link of the current path', () => {
+    const visitPage = vi.spyOn(inertiaRouter, 'visit').mockImplementation(() => {})
+    const selectBills = vi.fn()
+    const sidebarGroups: SidebarGroup[] = [
+      {
+        items: [
+          { label: 'Overview', icon: LayoutGrid, href: '/' },
+          { label: 'Bills', icon: Receipt, href: '/bills', onSelect: selectBills },
+        ],
+      },
+    ]
+    const { findRow } = mountSidebar({
+      groups: sidebarGroups,
+      linkComponent: Link,
+      currentPath: '/bills/2026-11?page=2',
+    })
+
+    expect(findRow('Bills').tagName).toBe('A')
+    expect(findRow('Bills').getAttribute('href')).toBe('/bills')
+    expect(findRow('Bills').getAttribute('aria-current')).toBe('page')
+    expect(findRow('Overview').hasAttribute('aria-current')).toBe(false)
+
+    const plainClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    findRow('Bills').dispatchEvent(plainClick)
+
+    expect(selectBills).toHaveBeenCalledOnce()
+    expect(plainClick.defaultPrevented).toBe(true)
+    expect(visitPage).toHaveBeenCalledOnce()
+    expect(visitPage.mock.calls[0]![0]).toBe('/bills')
+  })
+
+  it('leaves new tabs to the browser and lets onSelect cancel an Inertia visit', () => {
+    const visitPage = vi.spyOn(inertiaRouter, 'visit').mockImplementation(() => {})
+    const sidebarGroups: SidebarGroup[] = [
+      {
+        items: [
+          { label: 'Overview', icon: LayoutGrid, href: '/' },
+          {
+            label: 'Bills',
+            icon: Receipt,
+            href: '/bills',
+            onSelect: (selectEvent: MouseEvent) => selectEvent.preventDefault(),
+          },
+        ],
+      },
+    ]
+    const { findRow } = mountSidebar({ groups: sidebarGroups, linkComponent: Link })
+
+    findRow('Overview').dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true }),
+    )
+    findRow('Bills').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+
+    expect(visitPage).not.toHaveBeenCalled()
+  })
+
+  it('closes the drawer once an Inertia link is chosen', async () => {
+    vi.spyOn(inertiaRouter, 'visit').mockImplementation(() => {})
+    const { isMobileOpened, findDrawerPanel } = mountSidebar({ mobileOpened: true, linkComponent: Link })
+    await flushVueUpdates()
+
+    findDrawerPanel()!.querySelector<HTMLElement>('a[href="/bills"]')!.click()
+    await flushVueUpdates()
+
+    expect(isMobileOpened.value).toBe(false)
   })
 
   it('opens as a drawer on small screens, and closes once a link is chosen', async () => {
