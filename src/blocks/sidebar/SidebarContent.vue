@@ -8,7 +8,7 @@ defineSlots<{
   footer?: () => unknown
 }>()
 
-const { sidebarSlots, sidebarUi, sidebarGroups } = useSidebarContext()
+const { sidebarSlots, sidebarUi, visibleSidebarGroups } = useSidebarContext()
 
 const sidebarContentId = useId()
 </script>
@@ -20,32 +20,35 @@ const sidebarContentId = useId()
 
   <div :class="sidebarSlots.body({ class: sidebarUi?.body })">
     <div
-      v-for="(sidebarGroup, groupIndex) in sidebarGroups"
-      :key="groupIndex"
+      v-for="(visibleGroup, shownGroupIndex) in visibleSidebarGroups"
+      :key="visibleGroup.groupKey"
       :class="sidebarSlots.group({ class: sidebarUi?.group })"
     >
-      <div v-if="sidebarGroup.label" :class="sidebarSlots.groupLabel({ class: sidebarUi?.groupLabel })">
+      <div v-if="visibleGroup.sidebarGroup.label" :class="sidebarSlots.groupLabel({ class: sidebarUi?.groupLabel })">
         <span
-          v-if="groupIndex > 0"
+          v-if="shownGroupIndex > 0"
           aria-hidden="true"
           :class="sidebarSlots.groupDivider({ class: sidebarUi?.groupDivider })"
         />
         <span
-          :id="`${sidebarContentId}-group-${groupIndex}`"
+          :id="`${sidebarContentId}-group-${visibleGroup.groupKey}`"
           :class="sidebarSlots.groupLabelText({ class: sidebarUi?.groupLabelText })"
         >
-          {{ sidebarGroup.label }}
+          {{ visibleGroup.sidebarGroup.label }}
         </span>
       </div>
       <ul
-        :aria-labelledby="sidebarGroup.label ? `${sidebarContentId}-group-${groupIndex}` : undefined"
+        :aria-labelledby="
+          visibleGroup.sidebarGroup.label ? `${sidebarContentId}-group-${visibleGroup.groupKey}` : undefined
+        "
         :class="sidebarSlots.list({ class: sidebarUi?.list })"
       >
-        <li v-for="(sidebarItem, itemIndex) in sidebarGroup.items" :key="itemIndex">
+        <li v-for="visibleItem in visibleGroup.visibleItems" :key="visibleItem.sidebarItemKey">
           <SidebarEntry
-            :sidebar-item="sidebarItem"
-            :sidebar-item-key="`${groupIndex}-${itemIndex}`"
-            :sub-links-id="`${sidebarContentId}-links-${groupIndex}-${itemIndex}`"
+            :sidebar-item="visibleItem.sidebarItem"
+            :sidebar-item-key="visibleItem.sidebarItemKey"
+            :visible-sub-links="visibleItem.visibleSubLinks"
+            :sub-links-id="`${sidebarContentId}-links-${visibleItem.sidebarItemKey}`"
           />
         </li>
       </ul>

@@ -1,12 +1,13 @@
 import { type Component, inject, type InjectionKey, type Ref } from 'vue'
 import type { ClassNameValue } from '../../shared/utils/tv'
-import type { SidebarGroup, SidebarSubLink } from './Sidebar.vue'
+import type { SidebarSubLink } from './Sidebar.vue'
 import type { sidebarTheme, SidebarSlotName } from './sidebar.theme'
+import type { VisibleSidebarGroup } from './sidebarVisibility'
 
 export interface SidebarContext {
   sidebarSlots: Readonly<Ref<ReturnType<typeof sidebarTheme>>>
   sidebarUi: Readonly<Ref<Partial<Record<SidebarSlotName, ClassNameValue>> | undefined>>
-  sidebarGroups: Readonly<Ref<SidebarGroup[]>>
+  visibleSidebarGroups: Readonly<Ref<VisibleSidebarGroup[]>>
   isSubLinkListExpanded: (sidebarItemKey: string) => boolean
   toggleSubLinkList: (sidebarItemKey: string) => void
   isSidebarLinkActive: (sidebarLink: SidebarSubLink) => boolean

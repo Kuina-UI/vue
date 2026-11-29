@@ -12,6 +12,7 @@ export interface SidebarSubLink {
   active?: boolean
   badge?: string | number
   badgeColor?: BadgeProps['color']
+  visible?: boolean
   onSelect?: (selectEvent: MouseEvent) => void
 }
 
@@ -23,6 +24,7 @@ export interface SidebarItem extends SidebarSubLink {
 
 export interface SidebarGroup {
   label?: string
+  visible?: boolean
   items: SidebarItem[]
 }
 
@@ -50,6 +52,7 @@ import { matchesCurrentPath } from '../../shared/utils/matchesCurrentPath'
 import SidebarContent from './SidebarContent.vue'
 import { sidebarContextKey } from './sidebarContext'
 import { sidebarTheme } from './sidebar.theme'
+import { keepVisibleSidebarGroups } from './sidebarVisibility'
 
 defineOptions({ inheritAttrs: false })
 
@@ -75,7 +78,7 @@ const sidebarSlots = computed(() =>
   }),
 )
 
-const sidebarGroups = computed(() => props.groups)
+const visibleSidebarGroups = computed(() => keepVisibleSidebarGroups(props.groups))
 
 const sidebarUi = computed(() => props.ui)
 
@@ -134,12 +137,11 @@ function toggleSubLinkList(sidebarItemKey: string) {
 }
 
 const sidebarItemKeysToExpand = computed(() =>
-  props.groups.flatMap((sidebarGroup, groupIndex) =>
-    sidebarGroup.items
-      .map((sidebarItem, itemIndex) => ({ sidebarItem, sidebarItemKey: `${groupIndex}-${itemIndex}` }))
+  visibleSidebarGroups.value.flatMap((visibleGroup) =>
+    visibleGroup.visibleItems
       .filter(
-        ({ sidebarItem }) =>
-          sidebarItem.items?.length && (sidebarItem.expanded || sidebarItem.items.some(isSidebarLinkActive)),
+        ({ sidebarItem, visibleSubLinks }) =>
+          visibleSubLinks.length > 0 && (sidebarItem.expanded || visibleSubLinks.some(isSidebarLinkActive)),
       )
       .map(({ sidebarItemKey }) => sidebarItemKey),
   ),
@@ -158,7 +160,7 @@ watch(
 provide(sidebarContextKey, {
   sidebarSlots,
   sidebarUi,
-  sidebarGroups,
+  visibleSidebarGroups,
   isSubLinkListExpanded,
   toggleSubLinkList,
   isSidebarLinkActive,

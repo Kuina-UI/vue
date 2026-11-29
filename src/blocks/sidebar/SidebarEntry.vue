@@ -2,12 +2,13 @@
 import { ChevronDown } from '@lucide/vue'
 import { computed } from 'vue'
 import { KBadge } from '../../elements/badge'
-import type { SidebarItem } from './Sidebar.vue'
+import type { SidebarItem, SidebarSubLink } from './Sidebar.vue'
 import { type SidebarLinkElement, useSidebarContext } from './sidebarContext'
 
 const props = defineProps<{
   sidebarItem: SidebarItem
   sidebarItemKey: string
+  visibleSubLinks: SidebarSubLink[]
   subLinksId: string
 }>()
 
@@ -20,11 +21,11 @@ const {
   resolveSidebarLinkElement,
 } = useSidebarContext()
 
-const hasSubLinks = computed(() => Boolean(props.sidebarItem.items?.length))
+const hasSubLinks = computed(() => props.visibleSubLinks.length > 0)
 
 const isExpanded = computed(() => hasSubLinks.value && isSubLinkListExpanded(props.sidebarItemKey))
 
-const hasActiveSubLink = computed(() => props.sidebarItem.items?.some(isSidebarLinkActive) ?? false)
+const hasActiveSubLink = computed(() => props.visibleSubLinks.some(isSidebarLinkActive))
 
 const isActive = computed(() => !hasSubLinks.value && isSidebarLinkActive(props.sidebarItem))
 
@@ -51,7 +52,7 @@ const rowElement = computed<SidebarLinkElement>(() => {
 })
 
 const subLinkRows = computed(() =>
-  (props.sidebarItem.items ?? []).map((sidebarSubLink) => ({
+  props.visibleSubLinks.map((sidebarSubLink) => ({
     sidebarSubLink,
     element: resolveSidebarLinkElement(sidebarSubLink),
     class: sidebarSlots.value.subLink({

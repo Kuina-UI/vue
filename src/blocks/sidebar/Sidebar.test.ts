@@ -363,6 +363,100 @@ describe('KSidebar', () => {
     expect(findNavigation().className).not.toContain('max-md:hidden')
     expect(findDrawerPanel()).toBeNull()
   })
+
+  it('shows and hides links, sub-links and groups as their visible condition changes', async () => {
+    const isAdministrator = ref(false)
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp({
+      render: () =>
+        h(KSidebar, {
+          groups: [
+            {
+              label: 'Dashboards',
+              items: [
+                { label: 'Overview', icon: LayoutGrid, href: '/overview' },
+                { label: 'Bills', icon: Receipt, href: '/bills', visible: isAdministrator.value },
+              ],
+            },
+            {
+              label: 'Administration',
+              visible: isAdministrator.value,
+              items: [{ label: 'Users', icon: CalendarDays, href: '/users' }],
+            },
+            {
+              label: 'Analytics',
+              items: [
+                {
+                  label: 'Reports',
+                  icon: ChartColumn,
+                  items: [{ label: 'Taxes', href: '/reports/taxes', visible: isAdministrator.value }],
+                },
+              ],
+            },
+          ],
+        }),
+    })
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    const readNavigationText = () => appRoot.querySelector('nav')!.textContent ?? ''
+
+    expect(readNavigationText()).toContain('Overview')
+    expect(readNavigationText()).not.toContain('Bills')
+    expect(readNavigationText()).not.toContain('Administration')
+    expect(readNavigationText()).not.toContain('Analytics')
+    expect(appRoot.querySelectorAll('nav ul[aria-labelledby]')).toHaveLength(1)
+
+    isAdministrator.value = true
+    await flushVueUpdates()
+
+    expect(readNavigationText()).toContain('Bills')
+    expect(readNavigationText()).toContain('Users')
+    expect(readNavigationText()).toContain('Reports')
+  })
+
+  it('keeps the sub-links of an entry open when a link above it hides', async () => {
+    const isOverviewVisible = ref(true)
+    const appRoot = document.createElement('div')
+    document.body.append(appRoot)
+
+    const app = createApp({
+      render: () =>
+        h(KSidebar, {
+          groups: [
+            {
+              items: [
+                { label: 'Overview', icon: LayoutGrid, href: '/overview', visible: isOverviewVisible.value },
+                {
+                  label: 'Reports',
+                  icon: ChartColumn,
+                  items: [{ label: 'Monthly summary', href: '/reports/monthly' }],
+                },
+                { label: 'Exports', icon: Receipt, items: [{ label: 'CSV', href: '/exports/csv' }] },
+              ],
+            },
+          ],
+        }),
+    })
+    app.mount(appRoot)
+    mountedApps.push(app)
+
+    const findRowButton = (rowLabel: string) =>
+      [...appRoot.querySelectorAll<HTMLButtonElement>('nav button')].find((rowButton) =>
+        rowButton.textContent?.trim().startsWith(rowLabel),
+      )!
+
+    findRowButton('Reports').click()
+    await flushVueUpdates()
+
+    isOverviewVisible.value = false
+    await flushVueUpdates()
+
+    expect(findRowButton('Reports').getAttribute('aria-expanded')).toBe('true')
+    expect(findRowButton('Exports').getAttribute('aria-expanded')).toBe('false')
+  })
 })
 
 describe('KSidebarProfile', () => {
