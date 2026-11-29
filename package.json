@@ -1,6 +1,6 @@
 {
   "name": "@kuina-ui/vue",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Free, open-source Vue component library built with Tailwind CSS v4, in light and dark themes",
   "keywords": [
     "kuina-ui",
