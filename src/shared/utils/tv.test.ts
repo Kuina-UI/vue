@@ -40,4 +40,12 @@ describe('tv', () => {
     expect(Object.keys(badgeTheme.variants.color)).toEqual(['gray', 'red'])
     expect(badgeTheme(variantSelection).base()).toContain('text-xs')
   })
+
+  it('lets a user class replace a class that reads a Kuina spacing variable', () => {
+    const sidebarTheme = tv({
+      base: 'inset-y-(--spacing-page-gutter) start-(--spacing-page-gutter) w-(--spacing-sidebar-collapsed-width)',
+    })
+
+    expect(sidebarTheme({ class: 'inset-y-0 start-0 w-20' })).toBe('inset-y-0 start-0 w-20')
+  })
 })

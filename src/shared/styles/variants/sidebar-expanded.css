@@ -1,0 +1,16 @@
+/** Targets the sidebar and its content while it is hovered, holds keyboard focus, or is pinned open with data-sidebar="opened". */
+@custom-variant sidebar-expanded {
+  &:where([data-sidebar="opened"], [data-sidebar="opened"] *) {
+    @slot;
+  }
+
+  &:where([data-sidebar]:has(:focus-visible), [data-sidebar]:has(:focus-visible) *) {
+    @slot;
+  }
+
+  @media (hover: hover) {
+    &:where([data-sidebar]:hover, [data-sidebar]:hover *) {
+      @slot;
+    }
+  }
+}

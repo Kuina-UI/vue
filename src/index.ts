@@ -1,5 +1,14 @@
 export { KPagination } from './blocks/pagination'
 export type { PaginationProps } from './blocks/pagination'
+export { KSidebar, KSidebarProfile } from './blocks/sidebar'
+export type {
+  SidebarGroup,
+  SidebarItem,
+  SidebarProfileProps,
+  SidebarProps,
+  SidebarSlots,
+  SidebarSubLink,
+} from './blocks/sidebar'
 export { KTable } from './blocks/table'
 export type {
   TableCellClickPayload,
@@ -146,6 +155,7 @@ export type {
   TableSortEntry,
   TableValueContext,
 } from './shared/types/table'
+export type { LinkDestination, RouteTarget } from './shared/types/link'
 export type { Surface } from './shared/types/surface'
 export type { ValuePath } from './shared/types/value-path'
 export { createMask } from './shared/utils/createMask'
