@@ -222,14 +222,19 @@ describe('KModal', () => {
     expect(isOpen.value).toBe(true)
   })
 
-  it('tells when it has closed, after its closing animation', async () => {
+  it('keeps the page still until its closing animation ends, then tells it has closed', async () => {
     const { modalEvents, findTrigger, findPanel } = mountModal()
 
     await openFromTrigger(findTrigger())
     pressKey('Escape', findPanel())
     await flushVueUpdates()
+
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(modalEvents.afterClose).not.toHaveBeenCalled()
+
     await new Promise((resolve) => setTimeout(resolve, 50))
 
+    expect(document.documentElement.style.overflow).toBe('')
     expect(modalEvents.afterClose).toHaveBeenCalledOnce()
   })
 })

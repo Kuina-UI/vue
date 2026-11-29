@@ -2,7 +2,7 @@ import { tv, type VariantProps } from '../../shared/utils/tv'
 
 export const tooltipTheme = tv({
   slots: {
-    base: 'z-10 w-max rounded-lg text-left text-sm/[1.45] font-normal whitespace-normal shadow-lg',
+    base: 'z-60 w-max rounded-lg text-left text-sm/[1.45] font-normal whitespace-normal shadow-lg',
     trigger: 'cursor-pointer underline decoration-dotted outline-none',
   },
   variants: {

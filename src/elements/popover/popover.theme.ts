@@ -2,7 +2,7 @@ import { tv, type VariantProps } from '../../shared/utils/tv'
 
 export const popoverTheme = tv({
   slots: {
-    base: 'z-10 max-h-[calc(100vh-40px)] overflow-auto rounded-xl border border-line text-start text-sm font-normal shadow-lg outline-none',
+    base: 'z-60 max-h-[calc(100vh-40px)] overflow-auto rounded-xl border border-line text-start text-sm font-normal shadow-lg outline-none',
   },
   variants: {
     translucent: {

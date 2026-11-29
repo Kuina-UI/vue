@@ -7,7 +7,7 @@ export const menuTheme = tv({
   slots: {
     root: 'inline-flex h-fit',
     panel:
-      'z-10 rounded-xl border border-line bg-widget p-1.5 text-left text-sm leading-5 font-normal shadow-lg outline-hidden transition duration-350 ease-[cubic-bezier(0.19,1,0.22,1)] starting:scale-95 starting:opacity-0',
+      'z-60 rounded-xl border border-line bg-widget p-1.5 text-left text-sm leading-5 font-normal shadow-lg outline-hidden transition duration-350 ease-[cubic-bezier(0.19,1,0.22,1)] starting:scale-95 starting:opacity-0',
     separator: '-mx-1.5 my-1.5 h-px bg-line',
     groupLabel: 'px-2 py-1.5 text-muted',
     header: 'px-2 py-1.5',

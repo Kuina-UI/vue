@@ -3,7 +3,7 @@ import { tv, type VariantProps } from '../../shared/utils/tv'
 export const selectPanelTheme = tv({
   slots: {
     panel:
-      'z-10 flex max-h-100 w-(--floating-anchor-width) min-w-64 flex-col rounded-xl border border-line bg-widget text-sm leading-5 shadow-lg',
+      'z-60 flex max-h-100 w-(--floating-anchor-width) min-w-64 flex-col rounded-xl border border-line bg-widget text-sm leading-5 shadow-lg',
     search: 'relative border-b border-line',
     searchIcon: 'pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted',
     searchInput: 'h-10 w-full bg-transparent pr-3 pl-8.5 outline-hidden placeholder:text-muted',

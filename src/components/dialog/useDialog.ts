@@ -73,6 +73,7 @@ export function useDialog(dialogOptions: DialogOptions) {
     layerElement: dialogOptions.layerElement,
     panelElement: dialogOptions.panelElement,
     returnFocusTarget: () => triggerElement.value,
+    isPageScrollLocked: isLayerShown,
   })
 
   watch(isOpen, (isNowOpen) => {

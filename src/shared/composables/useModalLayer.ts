@@ -7,6 +7,7 @@ export interface ModalLayerOptions {
   layerElement: Readonly<Ref<HTMLElement | null>>
   panelElement: Readonly<Ref<HTMLElement | null>>
   returnFocusTarget?: () => HTMLElement | undefined
+  isPageScrollLocked?: MaybeRefOrGetter<boolean>
 }
 
 const inertHolderCounts = new Map<Element, number>()
@@ -43,7 +44,7 @@ function releaseInertPageLayers(madeInertElements: Element[]) {
 
 /** Put an open modal layer above the page: last in the body, the rest inert, the page still, and the focus inside. */
 export function useModalLayer(layerOptions: ModalLayerOptions) {
-  usePageScrollLock(() => toValue(layerOptions.isOpen))
+  usePageScrollLock(() => toValue(layerOptions.isPageScrollLocked ?? layerOptions.isOpen))
 
   onMounted(() => {
     watch(
