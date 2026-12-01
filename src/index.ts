@@ -1,3 +1,5 @@
+export { KOverlayHost } from './blocks/overlay-host'
+export type { OverlayHostProps } from './blocks/overlay-host'
 export { KPagination } from './blocks/pagination'
 export type { PaginationProps } from './blocks/pagination'
 export { KSidebar, KSidebarProfile } from './blocks/sidebar'
@@ -84,6 +86,19 @@ export { KTextField } from './components/text-field'
 export type { TextFieldProps } from './components/text-field'
 export { KTextarea } from './components/textarea'
 export type { TextareaProps } from './components/textarea'
+export { useToast } from './components/toast'
+export type {
+  ToastAction,
+  ToastColor,
+  ToastCountdownEdge,
+  ToastDismissReason,
+  ToasterOptions,
+  ToastFunction,
+  ToastId,
+  ToastOptions,
+  ToastPromiseMessage,
+  ToastPromiseMessages,
+} from './components/toast'
 export { KAvatar } from './elements/avatar'
 export type { AvatarProps } from './elements/avatar'
 export { KBadge } from './elements/badge'
@@ -100,7 +115,6 @@ export { KLoadingDots } from './elements/loading-dots'
 export type { LoadingDotsProps } from './elements/loading-dots'
 export { KLoadingIndicator } from './elements/loading-indicator'
 export type { LoadingIndicatorProps } from './elements/loading-indicator'
-export { KOverlayHost } from './elements/overlay-host'
 export { KPopover } from './elements/popover'
 export type { PopoverContentSlotProps, PopoverProps, PopoverSlots } from './elements/popover'
 export { KRadioGroup } from './elements/radio-group'

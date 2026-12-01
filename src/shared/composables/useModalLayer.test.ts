@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { type App, createApp, defineComponent, nextTick, ref, shallowRef } from 'vue'
-import { useModalLayer } from './useModalLayer'
+import { interactiveAboveModalsAttribute, useModalLayer } from './useModalLayer'
 
 const mountedApps: App[] = []
 
@@ -110,5 +110,18 @@ describe('useModalLayer', () => {
 
     expect(pageElement.hasAttribute('inert')).toBe(false)
     expect(alreadyInertElement.hasAttribute('inert')).toBe(true)
+  })
+
+  it('leaves what must stay usable above modals, like the toasts, out of the inert page', async () => {
+    const { pageElement } = createPage()
+    const toastRegion = document.createElement('section')
+
+    toastRegion.setAttribute(interactiveAboveModalsAttribute, '')
+    document.body.append(toastRegion)
+
+    await mountModalLayer('<button>Cancel</button>').openLayer()
+
+    expect(pageElement.hasAttribute('inert')).toBe(true)
+    expect(toastRegion.hasAttribute('inert')).toBe(false)
   })
 })

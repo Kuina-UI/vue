@@ -10,6 +10,8 @@ export interface ModalLayerOptions {
   isPageScrollLocked?: MaybeRefOrGetter<boolean>
 }
 
+export const interactiveAboveModalsAttribute = 'data-interactive-above-modals'
+
 const inertHolderCounts = new Map<Element, number>()
 
 function makeEarlierPageLayersInert(layerElement: HTMLElement) {
@@ -18,6 +20,7 @@ function makeEarlierPageLayersInert(layerElement: HTMLElement) {
   for (let pageLayer = layerElement.previousElementSibling; pageLayer; pageLayer = pageLayer.previousElementSibling) {
     const inertHolderCount = inertHolderCounts.get(pageLayer) ?? 0
 
+    if (pageLayer.hasAttribute(interactiveAboveModalsAttribute)) continue
     if (inertHolderCount === 0 && pageLayer.hasAttribute('inert')) continue
 
     inertHolderCounts.set(pageLayer, inertHolderCount + 1)

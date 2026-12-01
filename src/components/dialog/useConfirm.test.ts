@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { type App, createApp, h, nextTick } from 'vue'
-import { KOverlayHost } from '../../elements/overlay-host'
+import { KOverlayHost } from '../../blocks/overlay-host'
 import { useConfirm } from '.'
 
 const mountedApps: App[] = []

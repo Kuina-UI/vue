@@ -1,5 +1,16 @@
+<script lang="ts">
+import type { ToasterOptions } from '../../components/toast'
+
+export interface OverlayHostProps {
+  toaster?: ToasterOptions
+}
+</script>
+
 <script setup lang="ts">
+import { KToastRegion } from '../../components/toast'
 import { type ShownOverlay, useOverlayHost } from '../../shared/composables/useOverlay'
+
+defineProps<OverlayHostProps>()
 
 const { shownOverlays, closeOverlay, removeOverlay } = useOverlayHost()
 
@@ -19,4 +30,5 @@ function followOpenState(shownOverlay: ShownOverlay, isNowOpen: boolean) {
     @close="(closeValue?: unknown) => closeOverlay(shownOverlay, closeValue)"
     @after-close="removeOverlay(shownOverlay)"
   />
+  <KToastRegion v-bind="toaster" />
 </template>

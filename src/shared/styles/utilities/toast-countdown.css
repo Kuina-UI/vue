@@ -1,0 +1,19 @@
+@keyframes toast-countdown-shrink {
+  from {
+    scale: 1 1;
+  }
+
+  to {
+    scale: 0 1;
+  }
+}
+
+/** Empties toward the inline start over --toast-duration (5s by default), the time left before the toast closes. */
+@utility toast-countdown {
+  transform-origin: left;
+  animation: toast-countdown-shrink var(--toast-duration, 5s) linear forwards;
+
+  &:where(:dir(rtl), [dir="rtl"], [dir="rtl"] *) {
+    transform-origin: right;
+  }
+}

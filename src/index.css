@@ -8,6 +8,7 @@
 @import "./shared/styles/utilities/scroll-edge-fade.css";
 @import "./shared/styles/utilities/shake.css";
 @import "./shared/styles/utilities/slider-mark-position.css";
+@import "./shared/styles/utilities/toast-countdown.css";
 
 @source "../dist";
 

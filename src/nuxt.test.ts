@@ -44,6 +44,7 @@ describe('Kuina Nuxt module', () => {
 
     expect(addImports).toHaveBeenCalledWith([
       { name: 'useConfirm', from: '@kuina-ui/vue' },
+      { name: 'useToast', from: '@kuina-ui/vue' },
       { name: 'useMask', from: '@kuina-ui/vue' },
       { name: 'useOverlay', from: '@kuina-ui/vue' },
       { name: 'useRowSelection', from: '@kuina-ui/vue' },
