@@ -49,6 +49,7 @@ describe('Kuina Nuxt module', () => {
       { name: 'useOverlay', from: '@kuina-ui/vue' },
       { name: 'useRowSelection', from: '@kuina-ui/vue' },
       { name: 'useShortcuts', from: '@kuina-ui/vue' },
+      { name: 'useSlidingThumb', from: '@kuina-ui/vue' },
       { name: 'useTableRows', from: '@kuina-ui/vue' },
       { name: 'defineTableColumns', from: '@kuina-ui/vue' },
       { name: 'defineTableColumnTypes', from: '@kuina-ui/vue' },
