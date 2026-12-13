@@ -174,8 +174,11 @@ export type {
   TableValueContext,
 } from './shared/types/table'
 export type { LinkDestination, RouteTarget } from './shared/types/link'
+export type { KuinaOptions } from './shared/types/kuina-options'
+export type { KuinaLabelKey, KuinaLabels } from './shared/types/labels'
 export type { Surface } from './shared/types/surface'
 export type { ValuePath } from './shared/types/value-path'
+export { createKuina } from './shared/utils/createKuina'
 export { createMask } from './shared/utils/createMask'
 export { defineTableColumns } from './shared/utils/tableColumns'
 export { defineTableColumnTypes } from './shared/utils/tableColumnTypes'

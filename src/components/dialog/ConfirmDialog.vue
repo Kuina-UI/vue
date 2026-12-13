@@ -10,24 +10,25 @@ export interface ConfirmOptions {
 
 <script setup lang="ts">
 import { KButton } from '../../elements/button'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import KModal from './Modal.vue'
 
-withDefaults(defineProps<ConfirmOptions>(), {
-  confirmLabel: 'Confirm',
-  cancelLabel: 'Cancel',
-})
+const props = defineProps<ConfirmOptions>()
 
 const emit = defineEmits<{
   close: [isConfirmed: boolean]
 }>()
+
+const resolvedConfirmLabel = useKuinaLabel('dialog.confirm', () => props.confirmLabel)
+const resolvedCancelLabel = useKuinaLabel('dialog.cancel', () => props.cancelLabel)
 </script>
 
 <template>
   <KModal :title="title" :description="description" size="sm" alert translucent>
     <template #footer>
-      <KButton :label="cancelLabel" variant="soft" color="gray" autofocus @click="emit('close', false)" />
+      <KButton :label="resolvedCancelLabel" variant="soft" color="gray" autofocus @click="emit('close', false)" />
       <KButton
-        :label="confirmLabel"
+        :label="resolvedConfirmLabel"
         :variant="destructive ? 'soft' : 'solid'"
         :color="destructive ? 'danger' : 'neutral'"
         @click="emit('close', true)"

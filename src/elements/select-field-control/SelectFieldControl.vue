@@ -43,6 +43,7 @@ export interface SelectFieldControlSlots {
 
 <script setup lang="ts">
 import { CircleAlert, X } from '@lucide/vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { useSurface } from '../../shared/composables/useSurface'
 import { computed, useTemplateRef } from 'vue'
 import { selectFieldControlTheme } from './select-field-control.theme'
@@ -52,8 +53,9 @@ const props = withDefaults(defineProps<SelectFieldControlProps>(), {
   variant: 'outline',
   pill: true,
   floatLabel: 'auto',
-  clearLabel: 'Clear current value',
 })
+
+const resolvedClearLabel = useKuinaLabel('select.clear', () => props.clearLabel)
 
 const emit = defineEmits<{
   clear: []
@@ -117,7 +119,7 @@ const controlSlots = computed(() =>
           <button
             v-if="showsClearButton"
             type="button"
-            :aria-label="clearLabel"
+            :aria-label="resolvedClearLabel"
             :class="controlSlots.clearButton({ class: ui?.clearButton })"
             @click.stop="emit('clear')"
             @keydown.stop

@@ -36,6 +36,7 @@ export interface SelectControlSlots {
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { selectControlTheme } from './select-control.theme'
 
 const props = withDefaults(defineProps<SelectControlProps>(), {
@@ -44,8 +45,9 @@ const props = withDefaults(defineProps<SelectControlProps>(), {
   pill: true,
   block: true,
   interactive: true,
-  clearLabel: 'Clear current value',
 })
+
+const resolvedClearLabel = useKuinaLabel('select.clear', () => props.clearLabel)
 
 const emit = defineEmits<{
   clear: []
@@ -97,7 +99,7 @@ const controlSlots = computed(() =>
         <button
           v-if="showsClearButton"
           type="button"
-          :aria-label="clearLabel"
+          :aria-label="resolvedClearLabel"
           :class="controlSlots.clearButton({ class: ui?.clearButton })"
           @click.stop="emit('clear')"
           @keydown.stop

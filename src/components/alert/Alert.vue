@@ -22,6 +22,7 @@ export interface AlertProps {
 import { CircleCheck, Info, TriangleAlert, X } from '@lucide/vue'
 import { computed, useSlots } from 'vue'
 import { KButton } from '../../elements/button'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { alertTheme } from './alert.theme'
 
 const props = withDefaults(defineProps<AlertProps>(), {
@@ -29,10 +30,11 @@ const props = withDefaults(defineProps<AlertProps>(), {
   color: 'primary',
   showIcon: true,
   actionsPlacement: 'end',
-  closeLabel: 'Close',
 })
 
 const isOpen = defineModel<boolean>('open', { default: true })
+
+const resolvedCloseLabel = useKuinaLabel('alert.close', () => props.closeLabel)
 
 const alertSlots = useSlots()
 
@@ -85,7 +87,7 @@ const alertThemeSlots = computed(() =>
       </div>
       <KButton
         v-if="closable"
-        :label="closeLabel"
+        :label="resolvedCloseLabel"
         size="xs"
         variant="ghost"
         color="gray"

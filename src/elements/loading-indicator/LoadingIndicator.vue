@@ -12,13 +12,19 @@ export interface LoadingIndicatorProps {
 <script setup lang="ts">
 import { loadingIndicatorTheme } from './loading-indicator.theme'
 
-const props = withDefaults(defineProps<LoadingIndicatorProps>(), {
-  label: 'Loading',
-})
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
+
+const props = defineProps<LoadingIndicatorProps>()
+
+const resolvedLabel = useKuinaLabel('loading.label', () => props.label)
 
 const loadingIndicatorSlots = loadingIndicatorTheme()
 </script>
 
 <template>
-  <div role="status" :aria-label="label" :class="loadingIndicatorSlots.base({ class: [ui?.base, props.class] })" />
+  <div
+    role="status"
+    :aria-label="resolvedLabel"
+    :class="loadingIndicatorSlots.base({ class: [ui?.base, props.class] })"
+  />
 </template>

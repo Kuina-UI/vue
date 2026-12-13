@@ -48,6 +48,7 @@ export interface SidebarSlots {
 import { computed, onBeforeUnmount, onMounted, provide, shallowRef, useAttrs, watch } from 'vue'
 import { KDrawer } from '../../components/dialog'
 import { useAppRouter } from '../../shared/composables/useAppRouter'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { matchesCurrentPath } from '../../shared/utils/matchesCurrentPath'
 import SidebarContent from './SidebarContent.vue'
 import { sidebarContextKey } from './sidebarContext'
@@ -57,7 +58,6 @@ import { keepVisibleSidebarGroups } from './sidebarVisibility'
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<SidebarProps>(), {
-  label: 'Main',
   contained: false,
 })
 
@@ -68,6 +68,7 @@ const slots = defineSlots<SidebarSlots>()
 const sidebarAttributes = useAttrs()
 const { resolveLinkHref, isLinkDestinationCurrent, followLinkWithRouter } = useAppRouter()
 const expandedSidebarItemKeys = shallowRef(new Set<string>())
+const resolvedLabel = useKuinaLabel('sidebar.label', () => props.label)
 let desktopScreenQuery: MediaQueryList | undefined
 
 const sidebarSlots = computed(() =>
@@ -187,7 +188,7 @@ onBeforeUnmount(() => {
 <template>
   <nav
     v-bind="sidebarAttributes"
-    :aria-label="label"
+    :aria-label="resolvedLabel"
     :data-sidebar="isOpened ? 'opened' : 'collapsed'"
     :class="sidebarSlots.root({ class: [ui?.root, props.class] })"
   >
@@ -207,12 +208,12 @@ onBeforeUnmount(() => {
     side="start"
     size="sm"
     inset
-    :aria-label="label"
+    :aria-label="resolvedLabel"
     data-sidebar="opened"
     :ui="drawerUi"
   >
     <template #content>
-      <nav :aria-label="label" :class="sidebarSlots.drawerNavigation({ class: ui?.drawerNavigation })">
+      <nav :aria-label="resolvedLabel" :class="sidebarSlots.drawerNavigation({ class: ui?.drawerNavigation })">
         <SidebarContent>
           <template v-if="slots.header" #header>
             <slot name="header" />

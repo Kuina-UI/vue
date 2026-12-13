@@ -12,11 +12,12 @@ export interface CircularProgressProps {
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { circularProgressTheme } from './circular-progress.theme'
 
-const props = withDefaults(defineProps<CircularProgressProps>(), {
-  label: 'Progress',
-})
+const props = defineProps<CircularProgressProps>()
+
+const resolvedLabel = useKuinaLabel('progress.label', () => props.label)
 
 const progressCircleLength = 50
 
@@ -31,7 +32,7 @@ const indicatorDashOffset = computed(() => progressCircleLength - (progressCircl
   <svg
     viewBox="0 0 20 20"
     role="progressbar"
-    :aria-label="label"
+    :aria-label="resolvedLabel"
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-valuenow="clampedProgress"

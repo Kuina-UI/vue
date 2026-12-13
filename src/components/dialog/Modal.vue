@@ -27,6 +27,7 @@ export type ModalSlots = DialogSlots
 
 <script setup lang="ts">
 import { computed, useAttrs, useTemplateRef } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import DialogContent from './DialogContent.vue'
 import { modalTheme } from './modal.theme'
 import { createDialogTransitionClasses, useDialog } from './useDialog'
@@ -36,7 +37,6 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<ModalProps>(), {
   size: 'md',
   close: true,
-  closeLabel: 'Close',
   dismissible: true,
 })
 
@@ -47,6 +47,8 @@ const emit = defineEmits<{
 }>()
 
 const isOpen = defineModel<boolean>('open', { default: false })
+
+const resolvedCloseLabel = useKuinaLabel('dialog.close', () => props.closeLabel)
 
 const slots = defineSlots<ModalSlots>()
 const panelAttributes = useAttrs()
@@ -133,7 +135,7 @@ defineExpose({ open: openDialog, close: closeDialog, shake: shakeDialog })
             :description="description"
             :dividers="dividers"
             :close="close"
-            :close-label="closeLabel"
+            :close-label="resolvedCloseLabel"
             :ui="ui"
             @close="closeDialog"
           >

@@ -36,6 +36,7 @@ export interface InputSlots {
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import { computed, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { useMaskedFieldModel } from '../../shared/composables/useMaskedFieldModel'
 import { focusInputFromContainer } from './focusInputFromContainer'
 import { inputTheme } from './input.theme'
@@ -48,7 +49,6 @@ const props = withDefaults(defineProps<InputProps>(), {
   size: 'md',
   pill: true,
   align: 'start',
-  clearLabel: 'Clear',
   allowAutofillExtensions: undefined,
 })
 
@@ -57,6 +57,8 @@ const emit = defineEmits<{
 }>()
 
 const slots = defineSlots<InputSlots>()
+
+const resolvedClearLabel = useKuinaLabel('input.clear', () => props.clearLabel)
 
 const fieldAttributes = useAttrs()
 
@@ -165,7 +167,7 @@ watch(() => props.autoSelect, selectFieldValueWhenAsked)
     <button
       v-if="showsClearButton"
       type="button"
-      :aria-label="clearLabel"
+      :aria-label="resolvedClearLabel"
       :class="inputSlots.clearButton({ class: ui?.clearButton })"
       @click="clearFieldValue"
     >

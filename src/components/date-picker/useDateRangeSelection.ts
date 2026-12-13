@@ -13,7 +13,7 @@ interface DateRangeSelectionProps extends DateRangeProps {
 
 interface DateRangeSelectionOptions {
   dateFormatters: Ref<DateFormatters>
-  fallbackPlaceholder?: string
+  fallbackPlaceholder?: () => string
   showDate: (isoDate: string) => void
 }
 
@@ -39,7 +39,7 @@ export function useDateRangeSelection(
   const selectionText = computed(() => {
     const range = selectedRange.value
 
-    if (!range) return selectionProps.placeholder ?? selectionOptions.fallbackPlaceholder ?? ''
+    if (!range) return selectionProps.placeholder ?? selectionOptions.fallbackPlaceholder?.() ?? ''
     if (selectionProps.selectionLabel) return selectionProps.selectionLabel(range, activeShortcut.value)
     if (activeShortcut.value) return activeShortcut.value.label
 

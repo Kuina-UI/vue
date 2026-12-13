@@ -59,6 +59,7 @@ import { type AvatarProps, KAvatar } from '../../elements/avatar'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
 import { KSelectFieldControl } from '../../elements/select-field-control'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import type { SelectModelValue, SelectSlots } from './Select.vue'
 import SelectPanel from './SelectPanel.vue'
 import { useSelectControl } from './useSelectControl'
@@ -68,10 +69,6 @@ const props = withDefaults(defineProps<SelectFieldProps<SourceOption, ValueKey, 
   descriptionKey: 'description',
   avatarKey: 'avatar',
   searchPlacement: 'list',
-  searchPlaceholder: 'Search...',
-  clearLabel: 'Clear current value',
-  loadingLabel: 'Loading...',
-  noResultsLabel: (searchQuery: string) => `No results for “${searchQuery}”`,
   actions: () => [],
   size: '4xl',
   variant: 'outline',
@@ -87,6 +84,11 @@ const slots = defineSlots<SelectSlots<SourceOption>>()
 
 const selectedValue = defineModel<SelectModelValue<SourceOption, ValueKey, Multiple>>()
 const isOpen = defineModel<boolean>('open', { default: false })
+
+const resolvedSearchPlaceholder = useKuinaLabel('select.searchPlaceholder', () => props.searchPlaceholder)
+const resolvedClearLabel = useKuinaLabel('select.clear', () => props.clearLabel)
+const resolvedLoadingLabel = useKuinaLabel('select.loading', () => props.loadingLabel)
+const resolvedNoResultsLabel = useKuinaLabel('select.noResults', () => props.noResultsLabel)
 
 const triggerAvatarSizes: Record<NonNullable<SelectFieldControlThemeVariants['size']>, AvatarProps['size']> = {
   'md': '3xs',
@@ -168,7 +170,7 @@ const comboboxAttributes = computed(() => ({
 }))
 
 const searchFieldPlaceholder = computed(() =>
-  hasSelection.value ? selectionText.value : (props.placeholder ?? props.searchPlaceholder),
+  hasSelection.value ? selectionText.value : (props.placeholder ?? resolvedSearchPlaceholder.value),
 )
 
 const triggerAttributes = computed(() => {
@@ -209,7 +211,7 @@ const triggerAttributes = computed(() => {
     :leading-icon="leadingIcon"
     :trailing-icon="showsTrailingIcon ? resolvedTrailingIcon : null"
     :shows-clear-button="showsClearButton"
-    :clear-label="clearLabel"
+    :clear-label="resolvedClearLabel"
     :spoken-value="announcesSelectedLabelsSeparately ? selectedLabels : undefined"
     :trigger-attributes="triggerAttributes"
     :ui="ui"
@@ -241,7 +243,7 @@ const triggerAttributes = computed(() => {
     <slot name="selection" :selected-options="selectedSourceOptions">{{ selectionText }}</slot>
 
     <template v-if="loading" #status="{ statusClass }">
-      <KLoadingIndicator :label="loadingLabel" :class="statusClass" />
+      <KLoadingIndicator :label="resolvedLoadingLabel" :class="statusClass" />
     </template>
 
     <template #popup>
@@ -266,8 +268,8 @@ const triggerAttributes = computed(() => {
             :highlighted-item-id="highlightedItemId"
             :multiple="Boolean(multiple)"
             :shows-search-input="searchable && !searchesInTrigger"
-            :search-placeholder="searchPlaceholder"
-            :no-results-label="noResultsLabel"
+            :search-placeholder="resolvedSearchPlaceholder"
+            :no-results-label="resolvedNoResultsLabel"
             :actions="actions"
             :anchor-element="selectFieldContainer"
             :side="side"

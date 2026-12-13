@@ -144,6 +144,8 @@ import {
 import { KButton } from '../../elements/button'
 import { KCheckbox } from '../../elements/checkbox'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
+import { useKuinaLocale } from '../../shared/composables/useKuinaLocale'
 import { useRowSelection } from '../../shared/composables/useRowSelection'
 import { useTableRows } from '../../shared/composables/useTableRows'
 import type { FloatingPoint } from '../../shared/types/floating-position'
@@ -178,32 +180,12 @@ const RowPreviewPopover = defineAsyncComponent(loadRowPreviewPopover)
 const props = withDefaults(defineProps<TableProps<Row>>(), {
   rows: () => [],
   loadingRowCount: 4,
-  emptyText: 'No results',
   variant: 'plain',
   dividers: 'rows',
   size: 'md',
   surface: 'widget',
   responsive: 'scroll',
-  selectAllLabel: 'Select all rows',
-  selectRowLabel: (rowLabel: string) => `Select ${rowLabel}`,
   childrenKey: 'children',
-  loadingLabel: 'Loading',
-  detailsColumnLabel: 'Details',
-  lineNumberColumnLabel: 'Row',
-  reorderColumnLabel: 'Reorder',
-  reorderRowLabel: (rowLabel: string) => `Reorder ${rowLabel}`,
-  reorderHint: 'Use the up and down arrow keys to move the row.',
-  rowMovedAnnouncement: (rowLabel: string, position: number, rowCount: number) =>
-    `${rowLabel} moved to position ${position} of ${rowCount}`,
-  rowMenuLabel: (rowLabel: string) => `Actions for ${rowLabel}`,
-  rowPreviewLabel: (rowLabel: string) => `Details of ${rowLabel}`,
-  loadingMoreLabel: 'Loading more…',
-  toggleRowDetailsLabel: (rowLabel: string, isExpanded: boolean) =>
-    `${isExpanded ? 'Hide' : 'Show'} details for ${rowLabel}`,
-  toggleRowChildrenLabel: (rowLabel: string, isExpanded: boolean) =>
-    `${isExpanded ? 'Collapse' : 'Expand'} ${rowLabel}`,
-  toggleGroupLabel: (groupLabel: string, isCollapsed: boolean) =>
-    `${isCollapsed ? 'Expand' : 'Collapse'} ${groupLabel}`,
 })
 
 const emit = defineEmits<{
@@ -238,12 +220,30 @@ const editableFieldSelector =
 
 const resolvedRowKey = computed(() => props.rowKey ?? ('id' as TableRowKeyReader<Row>))
 
-const columnSettings = computed(() => ({ columnTypes: props.columnTypes, locale: props.locale }))
+const resolvedLocale = useKuinaLocale(() => props.locale)
+const resolvedEmptyText = useKuinaLabel('table.empty', () => props.emptyText)
+const resolvedSelectAllLabel = useKuinaLabel('table.selectAll', () => props.selectAllLabel)
+const resolvedSelectRowLabel = useKuinaLabel('table.selectRow', () => props.selectRowLabel)
+const resolvedLoadingLabel = useKuinaLabel('table.loading', () => props.loadingLabel)
+const resolvedLoadingMoreLabel = useKuinaLabel('table.loadingMore', () => props.loadingMoreLabel)
+const resolvedDetailsColumnLabel = useKuinaLabel('table.detailsColumn', () => props.detailsColumnLabel)
+const resolvedLineNumberColumnLabel = useKuinaLabel('table.lineNumberColumn', () => props.lineNumberColumnLabel)
+const resolvedReorderColumnLabel = useKuinaLabel('table.reorderColumn', () => props.reorderColumnLabel)
+const resolvedReorderRowLabel = useKuinaLabel('table.reorderRow', () => props.reorderRowLabel)
+const resolvedReorderHint = useKuinaLabel('table.reorderHint', () => props.reorderHint)
+const resolvedRowMovedAnnouncement = useKuinaLabel('table.rowMoved', () => props.rowMovedAnnouncement)
+const resolvedRowMenuLabel = useKuinaLabel('table.rowMenu', () => props.rowMenuLabel)
+const resolvedRowPreviewLabel = useKuinaLabel('table.rowPreview', () => props.rowPreviewLabel)
+const resolvedToggleRowDetailsLabel = useKuinaLabel('table.toggleRowDetails', () => props.toggleRowDetailsLabel)
+const resolvedToggleRowChildrenLabel = useKuinaLabel('table.toggleRowChildren', () => props.toggleRowChildrenLabel)
+const resolvedToggleGroupLabel = useKuinaLabel('table.toggleGroup', () => props.toggleGroupLabel)
+
+const columnSettings = computed(() => ({ columnTypes: props.columnTypes, locale: resolvedLocale.value }))
 
 const tableRowsOptions = {
   columns: () => props.columns,
   columnTypes: () => props.columnTypes,
-  locale: () => props.locale,
+  locale: resolvedLocale,
   searchQuery: () => props.searchQuery,
   get searchMatcher() {
     return props.searchMatcher
@@ -344,7 +344,7 @@ function moveShownRow(movedRow: Row, targetShownIndex: number) {
 
   emit('update:rows', reorderedRows)
   emit('reorder', { row: movedRow, fromIndex, toIndex, rows: reorderedRows })
-  rowMovedMessage.value = props.rowMovedAnnouncement(findRowLabel(movedRow), toIndex + 1, props.rows.length)
+  rowMovedMessage.value = resolvedRowMovedAnnouncement.value(findRowLabel(movedRow), toIndex + 1, props.rows.length)
 }
 
 const { draggedRowKey, isDragging, rowsInPreviewOrder, startPointerDrag, moveRowFromKeys } = useRowReorder({
@@ -994,17 +994,17 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
               "
               :class="columnLayout.headerCellClass"
             >
-              <span v-if="columnLayout.key === detailsColumnKey" class="sr-only">{{ detailsColumnLabel }}</span>
+              <span v-if="columnLayout.key === detailsColumnKey" class="sr-only">{{ resolvedDetailsColumnLabel }}</span>
 
               <span v-else-if="columnLayout.key === lineNumberColumnKey" class="sr-only">
-                {{ lineNumberColumnLabel }}
+                {{ resolvedLineNumberColumnLabel }}
               </span>
 
-              <span v-else-if="columnLayout.key === reorderColumnKey" class="sr-only">{{ reorderColumnLabel }}</span>
+              <span v-else-if="columnLayout.key === reorderColumnKey" class="sr-only">{{ resolvedReorderColumnLabel }}</span>
 
               <KCheckbox
                 v-else-if="columnLayout.key === selectionColumnKey"
-                :label="selectAllLabel"
+                :label="resolvedSelectAllLabel"
                 :model-value="selectionState === 'all'"
                 :indeterminate="selectionState === 'some'"
                 hide-label
@@ -1091,7 +1091,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
         <tbody v-else-if="visibleRows.length === 0">
           <tr>
             <td :colspan="columnLayouts.length" :class="emptyCellClass">
-              <slot name="empty">{{ emptyText }}</slot>
+              <slot name="empty">{{ resolvedEmptyText }}</slot>
             </td>
           </tr>
         </tbody>
@@ -1111,7 +1111,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
               >
                 <span :class="tableSlots.groupHeader({ class: ui?.groupHeader })">
                   <KButton
-                    :label="toggleGroupLabel(tableSection.group.label, tableSection.group.isCollapsed)"
+                    :label="resolvedToggleGroupLabel(tableSection.group.label, tableSection.group.isCollapsed)"
                     :leading-icon="tableSection.group.isCollapsed ? ChevronRight : ChevronDown"
                     :aria-expanded="!tableSection.group.isCollapsed"
                     :ui="{ leadingIcon: resolveToggleIconClass(tableSection.group.isCollapsed) }"
@@ -1174,7 +1174,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
                   >
                     <KButton
                       v-if="columnLayout.key === reorderColumnKey"
-                      :label="reorderRowLabel(findRowLabel(sectionItem.row))"
+                      :label="resolvedReorderRowLabel(findRowLabel(sectionItem.row))"
                       :leading-icon="GripVertical"
                       :selected="isRowDragged(sectionItem.row)"
                       :disabled="!canReorderRows"
@@ -1191,7 +1191,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
 
                     <KCheckbox
                       v-else-if="columnLayout.key === selectionColumnKey"
-                      :label="selectRowLabel(findRowLabel(sectionItem.row))"
+                      :label="resolvedSelectRowLabel(findRowLabel(sectionItem.row))"
                       :model-value="isRowSelected(sectionItem.row)"
                       :disabled="!isRowSelectable(sectionItem.row)"
                       hide-label
@@ -1200,7 +1200,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
 
                     <KButton
                       v-else-if="columnLayout.key === detailsColumnKey"
-                      :label="toggleRowDetailsLabel(findRowLabel(sectionItem.row), isRowDetailsOpen(sectionItem.row))"
+                      :label="resolvedToggleRowDetailsLabel(findRowLabel(sectionItem.row), isRowDetailsOpen(sectionItem.row))"
                       :leading-icon="isRowDetailsOpen(sectionItem.row) ? ChevronDown : ChevronRight"
                       :aria-expanded="isRowDetailsOpen(sectionItem.row)"
                       :aria-controls="isRowDetailsOpen(sectionItem.row) ? findDetailsRowId(sectionItem.row) : undefined"
@@ -1227,7 +1227,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
                       <KButton
                         v-if="sectionItem.displayRow.hasChildren"
                         :label="
-                          toggleRowChildrenLabel(findRowLabel(sectionItem.row), sectionItem.displayRow.isExpanded)
+                          resolvedToggleRowChildrenLabel(findRowLabel(sectionItem.row), sectionItem.displayRow.isExpanded)
                         "
                         :leading-icon="sectionItem.displayRow.isExpanded ? ChevronDown : ChevronRight"
                         :aria-expanded="sectionItem.displayRow.isExpanded"
@@ -1273,7 +1273,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
             <td :colspan="columnLayouts.length" :class="loadingMoreCellClass">
               <div role="status" :class="tableSlots.loadingMore({ class: ui?.loadingMore })">
                 <KLoadingIndicator aria-hidden="true" />
-                {{ loadingMoreLabel }}
+                {{ resolvedLoadingMoreLabel }}
               </div>
             </td>
           </tr>
@@ -1310,21 +1310,21 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
 
       <div v-if="loading && !showsSkeletonRows" :class="tableSlots.loadingOverlay({ class: ui?.loadingOverlay })">
         <KLoadingIndicator
-          :label="loadingLabel"
+          :label="resolvedLoadingLabel"
           :class="tableSlots.loadingIndicator({ class: ui?.loadingIndicator })"
         />
       </div>
     </div>
 
     <template v-if="reorderable">
-      <span :id="reorderHintId" class="sr-only">{{ reorderHint }}</span>
+      <span :id="reorderHintId" class="sr-only">{{ resolvedReorderHint }}</span>
       <div role="status" class="sr-only">{{ rowMovedMessage }}</div>
     </template>
 
     <RowMenu
       v-if="rowMenuTarget"
       v-model:open="isRowMenuOpen"
-      :label="rowMenuLabel(findRowLabel(rowMenuTarget.row))"
+      :label="resolvedRowMenuLabel(findRowLabel(rowMenuTarget.row))"
       :items="rowMenuTarget.entries"
       :anchor="rowMenuTarget.anchor"
       width="sm"
@@ -1334,7 +1334,7 @@ function startRowDrag(row: Row, pointerEvent: PointerEvent) {
       v-if="slots['row-preview'] && rowPreviewTarget"
       v-model:open="isRowPreviewOpen"
       :anchor="rowPreviewTarget.element"
-      :label="rowPreviewLabel(findRowLabel(rowPreviewTarget.row))"
+      :label="resolvedRowPreviewLabel(findRowLabel(rowPreviewTarget.row))"
       :min-width="260"
       :align-offset="rowPreviewTarget.contentInset + popoverStartAlignNudge"
       side="bottom"

@@ -7,7 +7,8 @@ import { type DateTypingCalendarControls, useDateTypingFocus } from './useDateTy
 
 interface DateRangeTypingOptions {
   selectedRange: Ref<DateRange | undefined>
-  typingProps: IsoDateLimits & { locale: string; maxRangeDays?: number }
+  typingProps: IsoDateLimits & { maxRangeDays?: number }
+  locale: () => string
   calendar: DateTypingCalendarControls
   containerElement: Readonly<Ref<HTMLElement | null>>
   rangeInput: Readonly<Ref<HTMLInputElement | null>>
@@ -17,7 +18,7 @@ interface DateRangeTypingOptions {
 export function useDateRangeTyping(typingOptions: DateRangeTypingOptions) {
   const { selectedRange, typingProps, calendar } = typingOptions
 
-  const dateInputMask = computed(() => createDateInputMask(typingProps.locale))
+  const dateInputMask = computed(() => createDateInputMask(typingOptions.locale()))
 
   function formatSelectedRange() {
     return selectedRange.value ? dateInputMask.value.formatIsoRange(selectedRange.value) : ''

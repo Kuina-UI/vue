@@ -21,6 +21,7 @@ export interface AvatarProps {
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { avatarTheme } from './avatar.theme'
 
 const props = withDefaults(defineProps<AvatarProps>(), {
@@ -48,7 +49,11 @@ const overflowLabel = computed(() => {
 
 const initialsLabel = computed(() => props.initials || props.name.charAt(0).toUpperCase())
 
-const accessibleName = computed(() => props.name || (isOverflow.value ? `${props.overflowCount} more` : ''))
+const overflowAccessibleName = useKuinaLabel('avatar.overflow')
+
+const accessibleName = computed(
+  () => props.name || (isOverflow.value ? overflowAccessibleName.value(props.overflowCount) : ''),
+)
 
 const labelCharacterCount = computed(() => {
   const visibleLabelLength = isOverflow.value ? overflowLabel.value.length : initialsLabel.value.length

@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref, type App, type Slots } from 'vue'
 import { KDatePicker } from '.'
+import type { KuinaOptions } from '../../shared/types/kuina-options'
+import { createKuina } from '../../shared/utils/createKuina'
 
 const mountedApps: App[] = []
 
-function mountDatePicker(datePickerProps: Record<string, unknown> = {}, datePickerSlots: Partial<Slots> = {}) {
+function mountDatePicker(
+  datePickerProps: Record<string, unknown> = {},
+  datePickerSlots: Partial<Slots> = {},
+  kuinaOptions?: KuinaOptions,
+) {
   const selectedDate = ref(datePickerProps.modelValue as string | undefined)
   const isOpen = ref(false)
   const appRoot = document.createElement('div')
@@ -30,6 +36,7 @@ function mountDatePicker(datePickerProps: Record<string, unknown> = {}, datePick
         datePickerSlots,
       ),
   })
+  if (kuinaOptions) app.use(createKuina(kuinaOptions))
   app.mount(appRoot)
   mountedApps.push(app)
 
@@ -226,6 +233,27 @@ describe('KDatePicker', () => {
     expect(datePicker.findTrigger().textContent).toContain('Échéance : 2026-11-26')
   })
 
+  it('writes its dates and its placeholder in the language the app gives', async () => {
+    const frenchKuinaOptions: KuinaOptions = {
+      locale: 'fr-FR',
+      labels: { 'datePicker.placeholder': 'Choisir une date' },
+    }
+
+    expect(mountDatePicker({}, {}, frenchKuinaOptions).findTrigger().textContent).toContain('Choisir une date')
+
+    const datePicker = mountDatePicker({ modelValue: '2026-11-26' }, {}, frenchKuinaOptions)
+    await openDatePicker(datePicker)
+
+    expect(datePicker.findTrigger().textContent).toContain('26/11/26')
+    expect(datePicker.findMonthLabels()).toEqual(['novembre 2026'])
+  })
+
+  it('keeps its own locale over the one the app gives', () => {
+    const datePicker = mountDatePicker({ modelValue: '2026-11-26', locale: 'en-US' }, {}, { locale: 'fr-FR' })
+
+    expect(datePicker.findTrigger().textContent).toContain('11/26/26')
+  })
+
   it('renders the selection slot with the selected date', () => {
     const { findTrigger } = mountDatePicker(
       { modelValue: '2026-11-26' },
@@ -269,6 +297,14 @@ describe('KDatePicker', () => {
       mountDatePicker({ editable: true, modelValue: '2026-11-26' })
 
       expect(findTypedInputs()[0].value).toBe('11/26/2026')
+    })
+
+    it('types the date with the mask of the locale the app gives', () => {
+      mountDatePicker({ editable: true, modelValue: '2026-11-02' }, {}, { locale: 'fr-FR' })
+      const [dateInput] = findTypedInputs()
+
+      expect(dateInput.placeholder).toBe('DD/MM/YYYY')
+      expect(dateInput.value).toBe('02/11/2026')
     })
   })
 })

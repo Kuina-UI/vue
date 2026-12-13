@@ -24,23 +24,25 @@ import { computed, shallowRef, useId, watch } from 'vue'
 import { KSelect } from '../../components/select'
 import { KButton } from '../../elements/button'
 import { KInput } from '../../elements/input'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
 import { paginationTheme } from './pagination.theme'
 
 const props = withDefaults(defineProps<PaginationProps>(), {
   rowsPerPageOptions: () => [5, 10, 25, 50, 100],
-  label: 'Pagination',
-  rowsPerPageLabel: 'Rows per page',
-  pageLabel: 'Page',
-  pageCountLabel: (pageCount: number) => `of ${pageCount}`,
-  previousLabel: 'Previous',
-  nextLabel: 'Next',
 })
 
 const page = defineModel<number>('page', { default: 1 })
 const rowsPerPage = defineModel<number>('rowsPerPage', { default: 10 })
 
 const pageCountId = useId()
+
+const resolvedLabel = useKuinaLabel('pagination.label', () => props.label)
+const resolvedRowsPerPageLabel = useKuinaLabel('pagination.rowsPerPage', () => props.rowsPerPageLabel)
+const resolvedPageLabel = useKuinaLabel('pagination.page', () => props.pageLabel)
+const resolvedPageCountLabel = useKuinaLabel('pagination.pageCount', () => props.pageCountLabel)
+const resolvedPreviousLabel = useKuinaLabel('pagination.previous', () => props.previousLabel)
+const resolvedNextLabel = useKuinaLabel('pagination.next', () => props.nextLabel)
 
 const paginationSlots = computed(() => paginationTheme())
 
@@ -95,14 +97,14 @@ function changeRowsPerPage(nextRowsPerPage: number | undefined) {
 </script>
 
 <template>
-  <nav :aria-label="label" :class="paginationSlots.root({ class: [ui?.root, props.class] })">
+  <nav :aria-label="resolvedLabel" :class="paginationSlots.root({ class: [ui?.root, props.class] })">
     <div v-if="rowsPerPageOptions.length" :class="paginationSlots.rowsPerPage({ class: ui?.rowsPerPage })">
       <span aria-hidden="true" :class="paginationSlots.rowsPerPageLabel({ class: ui?.rowsPerPageLabel })">
-        {{ rowsPerPageLabel }}
+        {{ resolvedRowsPerPageLabel }}
       </span>
       <KSelect
         :model-value="rowsPerPage"
-        :label="rowsPerPageLabel"
+        :label="resolvedRowsPerPageLabel"
         :options="rowsPerPageSelectOptions"
         :disabled="disabled"
         :pill="false"
@@ -115,7 +117,7 @@ function changeRowsPerPage(nextRowsPerPage: number | undefined) {
 
     <div :class="paginationSlots.controls({ class: ui?.controls })">
       <KButton
-        :label="previousLabel"
+        :label="resolvedPreviousLabel"
         :leading-icon="ChevronLeft"
         :disabled="disabled || currentPage <= 1"
         :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
@@ -127,7 +129,7 @@ function changeRowsPerPage(nextRowsPerPage: number | undefined) {
       <div :class="paginationSlots.pageField({ class: ui?.pageField })">
         <KInput
           v-model="typedPage"
-          :aria-label="pageLabel"
+          :aria-label="resolvedPageLabel"
           :aria-describedby="pageCountId"
           :disabled="disabled"
           :pill="false"
@@ -140,12 +142,12 @@ function changeRowsPerPage(nextRowsPerPage: number | undefined) {
           @blur="goToTypedPage"
         />
         <span :id="pageCountId" :class="paginationSlots.pageCount({ class: ui?.pageCount })">
-          {{ pageCountLabel(resolvedPageCount) }}
+          {{ resolvedPageCountLabel(resolvedPageCount) }}
         </span>
       </div>
 
       <KButton
-        :label="nextLabel"
+        :label="resolvedNextLabel"
         :trailing-icon="ChevronRight"
         :disabled="disabled || currentPage >= resolvedPageCount"
         :ui="{ trailingIcon: 'rtl:-scale-x-100' }"

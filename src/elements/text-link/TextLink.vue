@@ -19,6 +19,7 @@ export interface TextLinkProps {
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { isExternalUrl } from '../../shared/utils/isExternalUrl'
 import { textLinkTheme } from './text-link.theme'
 
@@ -33,6 +34,7 @@ const props = withDefaults(defineProps<TextLinkProps>(), {
 const showsUnderline = computed(() => props.underline ?? props.color !== 'primary')
 
 const opensNewTab = computed(() => props.external ?? isExternalUrl(props.href))
+const newTabHint = useKuinaLabel('link.opensNewTab')
 
 const textLinkSlots = computed(() =>
   textLinkTheme({
@@ -58,6 +60,6 @@ const textLinkSlots = computed(() =>
       v-if="trailingIcon"
       :class="textLinkSlots.trailingIcon({ class: ui?.trailingIcon })"
     />
-    <span v-if="opensNewTab" :class="textLinkSlots.newTabHint({ class: ui?.newTabHint })">(opens in a new tab)</span>
+    <span v-if="opensNewTab" :class="textLinkSlots.newTabHint({ class: ui?.newTabHint })">{{ newTabHint }}</span>
   </a>
 </template>

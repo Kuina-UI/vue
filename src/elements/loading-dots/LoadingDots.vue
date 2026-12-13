@@ -12,15 +12,17 @@ export interface LoadingDotsProps {
 <script setup lang="ts">
 import { loadingDotsTheme } from './loading-dots.theme'
 
-const props = withDefaults(defineProps<LoadingDotsProps>(), {
-  label: 'Loading',
-})
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
+
+const props = defineProps<LoadingDotsProps>()
+
+const resolvedLabel = useKuinaLabel('loading.label', () => props.label)
 
 const loadingDotsSlots = loadingDotsTheme()
 </script>
 
 <template>
-  <div role="status" :aria-label="label" :class="loadingDotsSlots.base({ class: [ui?.base, props.class] })">
+  <div role="status" :aria-label="resolvedLabel" :class="loadingDotsSlots.base({ class: [ui?.base, props.class] })">
     <span v-for="dotPosition in 3" :key="dotPosition" />
   </div>
 </template>

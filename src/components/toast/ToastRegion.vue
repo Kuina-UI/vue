@@ -27,6 +27,7 @@ import {
   watch,
 } from 'vue'
 import { useShortcuts } from '../../shared/composables/useShortcuts'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { interactiveAboveModalsAttribute } from '../../shared/composables/useModalLayer'
 import { isApplePlatform } from '../../shared/utils/isApplePlatform'
 import { toastStackTheme } from './toast.theme'
@@ -40,8 +41,9 @@ const props = withDefaults(defineProps<ToasterOptions>(), {
   duration: 5000,
   countdown: false,
   shortcut: 'f6',
-  label: 'Notifications',
 })
+
+const resolvedLabel = useKuinaLabel('toast.region', () => props.label)
 
 const toastStackGap = 12
 
@@ -328,7 +330,7 @@ onBeforeUnmount(() => {
       v-if="renderedToasts.length > 0"
       ref="regionElement"
       :[interactiveAboveModalsAttribute]="''"
-      :aria-label="label"
+      :aria-label="resolvedLabel"
       :aria-keyshortcuts="regionKeyShortcut"
       :class="stackSlots.region()"
       @pointerenter="isPointerInside = true"

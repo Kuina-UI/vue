@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { type Component, createApp, h, nextTick, ref, type App } from 'vue'
 import { KPagination, type PaginationProps } from '.'
+import type { KuinaOptions } from '../../shared/types/kuina-options'
+import { createKuina } from '../../shared/utils/createKuina'
 
 const mountedApps: App[] = []
 
-function mountPagination(paginationProps: Partial<PaginationProps> = {}, initialPage = 1, initialRowsPerPage = 10) {
+function mountPagination(
+  paginationProps: Partial<PaginationProps> = {},
+  initialPage = 1,
+  initialRowsPerPage = 10,
+  kuinaOptions?: KuinaOptions,
+) {
   const page = ref(initialPage)
   const rowsPerPage = ref(initialRowsPerPage)
   const appRoot = document.createElement('div')
@@ -25,6 +32,7 @@ function mountPagination(paginationProps: Partial<PaginationProps> = {}, initial
         },
       }),
   })
+  if (kuinaOptions) app.use(createKuina(kuinaOptions))
   app.mount(appRoot)
   mountedApps.push(app)
 
@@ -57,6 +65,20 @@ afterEach(() => {
 })
 
 describe('KPagination', () => {
+  it('takes its texts from the labels the app gives, its own props first', () => {
+    const { findButton, readPageCount } = mountPagination({ nextLabel: 'Onward' }, 1, 10, {
+      labels: {
+        'pagination.previous': 'Précédent',
+        'pagination.next': 'Suivant',
+        'pagination.pageCount': (pageCount) => `sur ${pageCount}`,
+      },
+    })
+
+    expect(readPageCount()).toBe('sur 10')
+    expect(findButton('Précédent')).toBeDefined()
+    expect(findButton('Onward')).toBeDefined()
+  })
+
   it('counts the pages and moves between them with Previous and Next', async () => {
     const { page, findButton, readPageCount, findPageInput } = mountPagination()
 

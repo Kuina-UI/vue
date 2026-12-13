@@ -30,6 +30,7 @@ export interface SliderSlots {
 <script setup lang="ts">
 import { computed, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { KSliderControl } from '../../elements/slider-control'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { useNumberFieldTyping } from '../../shared/composables/useNumberFieldTyping'
 import { clampToRange } from '../../shared/utils/steppedValue'
 import SliderHeader from './SliderHeader.vue'
@@ -39,7 +40,6 @@ const props = withDefaults(defineProps<SliderProps>(), {
   min: 0,
   max: 100,
   step: 1,
-  resetLabel: 'Reset to default',
 })
 
 const emit = defineEmits<{
@@ -50,6 +50,8 @@ const emit = defineEmits<{
 const slots = defineSlots<SliderSlots>()
 
 const sliderModelValue = defineModel<number>()
+
+const resolvedResetLabel = useKuinaLabel('slider.reset', () => props.resetLabel)
 
 const sliderId = useId()
 const valueInputId = `${sliderId}-value`
@@ -124,7 +126,7 @@ onMounted(keepValueInRange)
       :label-target-id="valueInputId"
       :label="label"
       :shows-reset-button="resetValue !== undefined"
-      :reset-label="resetLabel"
+      :reset-label="resolvedResetLabel"
       :hides-reset-button="hidesResetButton"
       :disabled="disabled"
       :ui="ui"

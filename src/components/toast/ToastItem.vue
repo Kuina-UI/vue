@@ -28,6 +28,7 @@ import { type Component, computed, onBeforeUnmount, onMounted, shallowRef, useId
 import { KAvatar } from '../../elements/avatar'
 import { type ButtonProps, KButton } from '../../elements/button'
 import { KLoadingIndicator } from '../../elements/loading-indicator'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { useSwipeToDismiss } from '../../shared/composables/useSwipeToDismiss'
 import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
 import { toastStackTheme, toastTheme } from './toast.theme'
@@ -72,6 +73,9 @@ const toastIcon = computed(() =>
 const isDismissible = computed(() => toastOptions.value.dismissible !== false)
 
 const showsCloseButton = computed(() => isDismissible.value && toastOptions.value.close !== false)
+
+const progressLabel = useKuinaLabel('toast.progress')
+const resolvedCloseLabel = useKuinaLabel('toast.close', () => toastOptions.value.closeLabel)
 
 const closeButtonProps = computed(() => (typeof toastOptions.value.close === 'object' ? toastOptions.value.close : {}))
 
@@ -301,7 +305,7 @@ onBeforeUnmount(() => {
         >
           <div
             role="progressbar"
-            :aria-label="toastOptions.title || 'Progress'"
+            :aria-label="toastOptions.title || progressLabel"
             aria-valuemin="0"
             aria-valuemax="100"
             :aria-valuenow="toastOptions.progress"
@@ -339,7 +343,7 @@ onBeforeUnmount(() => {
 
       <KButton
         v-if="showsCloseButton"
-        :label="toastOptions.closeLabel ?? 'Close'"
+        :label="resolvedCloseLabel"
         :leading-icon="X"
         variant="ghost"
         color="gray"

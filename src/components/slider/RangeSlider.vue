@@ -33,6 +33,7 @@ export interface RangeSliderSlots {
 <script setup lang="ts">
 import { computed, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { KSliderControl } from '../../elements/slider-control'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { useNumberFieldTyping } from '../../shared/composables/useNumberFieldTyping'
 import { clampToRange } from '../../shared/utils/steppedValue'
 import SliderHeader from './SliderHeader.vue'
@@ -43,9 +44,6 @@ const props = withDefaults(defineProps<RangeSliderProps>(), {
   max: 100,
   step: 1,
   minRange: 0,
-  resetLabel: 'Reset to default',
-  startLabel: 'Minimum',
-  endLabel: 'Maximum',
 })
 
 const emit = defineEmits<{
@@ -56,6 +54,10 @@ const emit = defineEmits<{
 const slots = defineSlots<RangeSliderSlots>()
 
 const rangeModelValue = defineModel<SliderRange>()
+
+const resolvedResetLabel = useKuinaLabel('slider.reset', () => props.resetLabel)
+const resolvedStartLabel = useKuinaLabel('slider.start', () => props.startLabel)
+const resolvedEndLabel = useKuinaLabel('slider.end', () => props.endLabel)
 
 const rangeSliderId = useId()
 const startInputId = `${rangeSliderId}-start`
@@ -179,7 +181,7 @@ onMounted(keepRangeInBounds)
       :label-target-id="startInputId"
       :label="label"
       :shows-reset-button="resetValue !== undefined"
-      :reset-label="resetLabel"
+      :reset-label="resolvedResetLabel"
       :hides-reset-button="hidesResetButton"
       :disabled="disabled"
       :ui="ui"
@@ -195,7 +197,7 @@ onMounted(keepRangeInBounds)
         :id="startInputId"
         ref="startInput"
         type="text"
-        :aria-label="startLabel"
+        :aria-label="resolvedStartLabel"
         :value="startValueText"
         :disabled="disabled"
         :style="{ '--slider-value-length': startValueText.length }"
@@ -207,7 +209,7 @@ onMounted(keepRangeInBounds)
       <input
         ref="endInput"
         type="text"
-        :aria-label="endLabel"
+        :aria-label="resolvedEndLabel"
         :value="endValueText"
         :disabled="disabled"
         :style="{ '--slider-value-length': endValueText.length }"
@@ -229,7 +231,7 @@ onMounted(keepRangeInBounds)
       :marks="marks"
       :track-color="trackColor"
       :range-color="rangeColor"
-      :thumb-labels="[startLabel, endLabel]"
+      :thumb-labels="[resolvedStartLabel, resolvedEndLabel]"
       :thumb-attributes="thumbAttributes"
       :ui="sliderControlUi"
     />

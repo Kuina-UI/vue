@@ -3,6 +3,7 @@ import { Check, ChevronRight } from '@lucide/vue'
 import { computed } from 'vue'
 import { KButton } from '../../elements/button'
 import { formatShortcut } from '../../shared/utils/formatShortcut'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { isExternalUrl } from '../../shared/utils/isExternalUrl'
 import type { MenuItem, MenuItemAction } from './Menu.vue'
 import type { menuTheme } from './menu.theme'
@@ -45,6 +46,7 @@ const isLink = computed(
 )
 
 const opensNewTab = computed(() => isLink.value && isExternalUrl(props.menuItem.href ?? ''))
+const newTabHint = useKuinaLabel('link.opensNewTab')
 
 const displayedShortcut = computed(() =>
   props.menuItem.shortcut ? formatShortcut(props.menuItem.shortcut, usesApplePlatform.value) : undefined,
@@ -131,6 +133,6 @@ const menuItemAttributes = computed(() => {
       <ChevronRight v-if="hasSubmenu" :class="menuThemeSlots.submenuIcon({ class: ui?.submenuIcon })" />
     </span>
 
-    <span v-if="opensNewTab" :class="menuThemeSlots.newTabHint({ class: ui?.newTabHint })">(opens in a new tab)</span>
+    <span v-if="opensNewTab" :class="menuThemeSlots.newTabHint({ class: ui?.newTabHint })">{{ newTabHint }}</span>
   </component>
 </template>

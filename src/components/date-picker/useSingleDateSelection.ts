@@ -14,12 +14,12 @@ export function useSingleDateSelection(
   selectedDate: Ref<string | undefined>,
   selectionProps: SingleDateSelectionProps,
   dateFormatters: Ref<DateFormatters>,
-  fallbackPlaceholder = '',
+  fallbackPlaceholder: () => string = () => '',
 ) {
   const hasSelection = computed(() => Boolean(selectedDate.value))
 
   const selectionText = computed(() => {
-    if (!selectedDate.value) return selectionProps.placeholder ?? fallbackPlaceholder
+    if (!selectedDate.value) return selectionProps.placeholder ?? fallbackPlaceholder()
     return selectionProps.selectionLabel
       ? selectionProps.selectionLabel(selectedDate.value)
       : dateFormatters.value.formatShortDate(selectedDate.value)

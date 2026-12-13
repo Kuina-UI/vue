@@ -30,6 +30,7 @@ export type DrawerSlots = DialogSlots
 <script setup lang="ts">
 import { computed, useAttrs, useTemplateRef } from 'vue'
 import { useSwipeToDismiss } from '../../shared/composables/useSwipeToDismiss'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import DialogContent from './DialogContent.vue'
 import { drawerTheme } from './drawer.theme'
 import { createDialogTransitionClasses, useDialog } from './useDialog'
@@ -42,7 +43,6 @@ const props = withDefaults(defineProps<DrawerProps>(), {
   handle: undefined,
   swipeToClose: true,
   close: true,
-  closeLabel: 'Close',
   dismissible: true,
 })
 
@@ -53,6 +53,8 @@ const emit = defineEmits<{
 }>()
 
 const isOpen = defineModel<boolean>('open', { default: false })
+
+const resolvedCloseLabel = useKuinaLabel('dialog.close', () => props.closeLabel)
 
 const slots = defineSlots<DrawerSlots>()
 const panelAttributes = useAttrs()
@@ -159,7 +161,7 @@ defineExpose({ open: openDialog, close: closeDialog, shake: shakeDialog })
             :description="description"
             :dividers="dividers"
             :close="close"
-            :close-label="closeLabel"
+            :close-label="resolvedCloseLabel"
             :follows-handle="showsHandleAboveContent"
             :ui="contentUi"
             @close="closeDialog"

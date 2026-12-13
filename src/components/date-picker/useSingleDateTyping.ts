@@ -5,7 +5,8 @@ import { useTypedDateInput } from './useTypedDateInput'
 
 interface SingleDateTypingOptions {
   selectedDate: Ref<string | undefined>
-  typingProps: IsoDateLimits & { locale: string }
+  typingProps: IsoDateLimits
+  locale: () => string
   calendar: DateTypingCalendarControls
   containerElement: Readonly<Ref<HTMLElement | null>>
   dateInput: Readonly<Ref<HTMLInputElement | null>>
@@ -17,7 +18,7 @@ export function useSingleDateTyping(typingOptions: SingleDateTypingOptions) {
 
   const typedDateInput = useTypedDateInput({
     selectedDate,
-    locale: () => typingProps.locale,
+    locale: typingOptions.locale,
     isDateUnavailable: (isoDate) => isIsoDateUnavailable(isoDate, typingProps),
     onDateTyped: (isoDate) => calendar.showDate(isoDate),
   })

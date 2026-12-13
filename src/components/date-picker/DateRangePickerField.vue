@@ -6,6 +6,7 @@ export interface DateRangePickerFieldProps extends DatePickerFieldBaseProps, Dat
 
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
+import { useKuinaLabel } from '../../shared/composables/useKuinaLabel'
 import { KSelectFieldControl } from '../../elements/select-field-control'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'
 import type { DateRange } from '../../shared/types/calendar'
@@ -18,11 +19,7 @@ import { useDateRangeTyping } from './useDateRangeTyping'
 
 const props = withDefaults(defineProps<DateRangePickerFieldProps>(), {
   shortcuts: () => [],
-  locale: 'en-US',
   weekStartsOn: 0,
-  clearLabel: 'Clear current value',
-  previousMonthLabel: 'Previous month',
-  nextMonthLabel: 'Next month',
   size: '4xl',
   variant: 'outline',
   pill: true,
@@ -37,6 +34,10 @@ const slots = defineSlots<DateRangePickerSlots>()
 
 const selectedRange = defineModel<DateRange>()
 const isOpen = defineModel<boolean>('open', { default: false })
+
+const resolvedClearLabel = useKuinaLabel('datePicker.clear', () => props.clearLabel)
+const resolvedPreviousMonthLabel = useKuinaLabel('datePicker.previousMonth', () => props.previousMonthLabel)
+const resolvedNextMonthLabel = useKuinaLabel('datePicker.nextMonth', () => props.nextMonthLabel)
 
 const selectFieldControl = useTemplateRef<InstanceType<typeof KSelectFieldControl>>('selectFieldControl')
 const calendarPopover = useTemplateRef<InstanceType<typeof DateCalendarPopover>>('calendarPopover')
@@ -54,6 +55,7 @@ const valueId = computed(() => `${fieldId.value}-value`)
 
 const {
   calendarDialogId,
+  calendarLocale,
   isOpenable,
   dateFormatters,
   resolvedWeekdayLabel,
@@ -117,6 +119,7 @@ const {
 } = useDateRangeTyping({
   selectedRange,
   typingProps: props,
+  locale: () => calendarLocale.value,
   calendar: calendarControls,
   containerElement,
   rangeInput,
@@ -175,7 +178,7 @@ const datePickerSlots = computed(() => datePickerTheme({ tabularSelection: props
     :leading-icon="resolvedLeadingIcon"
     :trailing-icon="resolvedTrailingIcon"
     :shows-clear-button="clearable && hasSelection && isOpenable"
-    :clear-label="clearLabel"
+    :clear-label="resolvedClearLabel"
     :trigger-attributes="triggerAttributes"
     :ui="ui"
     :class="props.class"
@@ -230,8 +233,8 @@ const datePickerSlots = computed(() => datePickerTheme({ tabularSelection: props
         :weekday-label="resolvedWeekdayLabel"
         :month-label="resolvedMonthLabel"
         :day-label="resolvedDayLabel"
-        :previous-month-label="previousMonthLabel"
-        :next-month-label="nextMonthLabel"
+        :previous-month-label="resolvedPreviousMonthLabel"
+        :next-month-label="resolvedNextMonthLabel"
         :shortcuts="shortcuts"
         :active-shortcut="activeShortcut"
         :focuses-calendar-on-open="!editable || movesFocusIntoCalendar"
