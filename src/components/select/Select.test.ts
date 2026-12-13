@@ -243,6 +243,65 @@ describe('KSelect', () => {
     })
   })
 
+  describe('scrolling', () => {
+    const monthOptions = Array.from({ length: 12 }, (_, monthIndex) => ({
+      value: monthIndex + 1,
+      label: `Month ${monthIndex + 1}`,
+    }))
+    const optionHeight = 40
+    const optionListHeight = 200
+
+    /** Lay the options out like a browser would, in a list that shows five of them and scrolls the rest. */
+    function layOutScrollingOptionList() {
+      const scrollingListStyle = document.createElement('style')
+      scrollingListStyle.textContent = '.overflow-auto { overflow-y: auto; }'
+      document.head.append(scrollingListStyle)
+
+      const measureElement = HTMLElement.prototype.getBoundingClientRect
+
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const optionList = document.querySelector<HTMLElement>('[role="listbox"]')?.parentElement
+        const optionIndex = [...document.querySelectorAll('[role="option"]')].indexOf(this)
+
+        if (this === optionList) return new DOMRect(0, 0, 240, optionListHeight)
+        if (optionIndex === -1 || !optionList) return measureElement.call(this)
+
+        return new DOMRect(0, optionIndex * optionHeight - optionList.scrollTop, 240, optionHeight)
+      })
+
+      return () => scrollingListStyle.remove()
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('brings the selected option to the middle of the list when it opens', async () => {
+      const removeScrollingListStyle = layOutScrollingOptionList()
+      const { findTrigger, findOption } = mountSelect({ options: monthOptions, modelValue: 9 })
+
+      await openWithPointer(findTrigger())
+      const selectedOptionBounds = findOption('Month 9')?.getBoundingClientRect()
+
+      expect(selectedOptionBounds && selectedOptionBounds.top + selectedOptionBounds.height / 2).toBe(optionListHeight / 2)
+      removeScrollingListStyle()
+    })
+
+    it('scrolls just enough to show the option the arrow keys move to', async () => {
+      const removeScrollingListStyle = layOutScrollingOptionList()
+      const { findTrigger, findOption } = mountSelect({ options: monthOptions, modelValue: 9 })
+      await openWithPointer(findTrigger())
+
+      for (let pressIndex = 0; pressIndex < 3; pressIndex++) {
+        pressKey('ArrowDown')
+        await flushVueUpdates()
+      }
+
+      expect(findOption('Month 12')?.getBoundingClientRect().bottom).toBe(optionListHeight)
+      removeScrollingListStyle()
+    })
+  })
+
   describe('multiple selection', () => {
     it('toggles options, stays open and lists the selected labels', async () => {
       const { findTrigger, findOption, findListbox, selectedValue } = mountSelect({ multiple: true, modelValue: [] })

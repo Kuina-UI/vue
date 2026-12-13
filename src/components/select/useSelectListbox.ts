@@ -51,6 +51,20 @@ function findScrollingAncestor(startElement: HTMLElement) {
   return null
 }
 
+/** Scroll the list holding an item to bring it to the middle, as far as the list scrolls, without ever scrolling the page. */
+function centerWithinScrollingAncestor(revealedElement: HTMLElement) {
+  const scrollingAncestor = findScrollingAncestor(revealedElement)
+
+  if (!scrollingAncestor) return
+
+  const ancestorBounds = scrollingAncestor.getBoundingClientRect()
+  const revealedBounds = revealedElement.getBoundingClientRect()
+  const ancestorMiddle = ancestorBounds.top + ancestorBounds.height / 2
+  const revealedMiddle = revealedBounds.top + revealedBounds.height / 2
+
+  scrollingAncestor.scrollTop += revealedMiddle - ancestorMiddle
+}
+
 /** Scroll the list holding an item just enough to show it, without ever scrolling the page. */
 function scrollWithinScrollingAncestor(revealedElement: HTMLElement) {
   const scrollingAncestor = findScrollingAncestor(revealedElement)
@@ -127,10 +141,21 @@ export function useSelectListbox(listboxOptions: SelectListboxOptions) {
     return highlightableOptionItems.at(0)?.itemId
   }
 
+  function findHighlightedElement() {
+    return highlightedItemId.value ? document.getElementById(highlightedItemId.value) : null
+  }
+
   function revealHighlightedItem() {
     nextTick(() => {
-      const highlightedElement = highlightedItemId.value ? document.getElementById(highlightedItemId.value) : null
+      const highlightedElement = findHighlightedElement()
       if (highlightedElement) scrollWithinScrollingAncestor(highlightedElement)
+    })
+  }
+
+  function centerHighlightedItem() {
+    nextTick(() => {
+      const highlightedElement = findHighlightedElement()
+      if (highlightedElement) centerWithinScrollingAncestor(highlightedElement)
     })
   }
 
@@ -327,7 +352,8 @@ export function useSelectListbox(listboxOptions: SelectListboxOptions) {
 
   watch(isOpen, (isListboxOpen) => {
     if (isListboxOpen) {
-      highlightItemFromKeyboard(findHighlightTargetId(pendingHighlightTarget))
+      highlightItem(findHighlightTargetId(pendingHighlightTarget))
+      centerHighlightedItem()
       pendingHighlightTarget = 'selected'
       return
     }
