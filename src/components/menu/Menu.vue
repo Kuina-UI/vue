@@ -21,6 +21,7 @@ export interface MenuItem {
   type?: MenuThemeVariants['type']
   checked?: boolean
   disabled?: boolean
+  visible?: boolean
   actions?: MenuItemAction[]
   submenu?: MenuEntry[]
   onSelect?: (selectEvent: Event) => void
@@ -32,6 +33,7 @@ export interface MenuSeparator {
 
 export interface MenuGroup {
   label: string
+  visible?: boolean
   items: MenuItem[]
 }
 
@@ -74,6 +76,7 @@ import { createShortcutHandler } from '../../shared/utils/createShortcutHandler'
 import { isFloatingPoint, resolveFloatingAnchor } from '../../shared/utils/resolveFloatingAnchor'
 import MenuPanel from './MenuPanel.vue'
 import { type MenuFocusRequest, type MenuFocusTarget, menuContextKey } from './menuContext'
+import { hasMenuItems, keepVisibleMenuEntries } from './menuEntries'
 import { menuTheme } from './menu.theme'
 
 const props = withDefaults(defineProps<MenuProps>(), {
@@ -96,6 +99,10 @@ const usesApplePlatform = useApplePlatform()
 const menuSlots = useSlots()
 let isOpeningFromTrigger = false
 let elementFocusedBeforeOpen: HTMLElement | undefined
+
+const visibleMenuEntries = computed(() => keepVisibleMenuEntries(props.items))
+
+const isEveryItemHidden = computed(() => hasMenuItems(props.items) && !hasMenuItems(visibleMenuEntries.value))
 
 const isAnchoredToPoint = computed(() => Boolean(props.anchor && isFloatingPoint(props.anchor)))
 
@@ -204,7 +211,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="menuRoot" :class="menuRootClass">
+  <div v-if="!isEveryItemHidden" ref="menuRoot" :class="menuRootClass">
     <slot v-if="rendersTrigger" name="trigger" v-bind="triggerSlotProps">
       <KButton
         v-bind="{ ...trigger, ...triggerSlotProps.triggerAttributes }"
@@ -219,7 +226,7 @@ onMounted(() => {
         <MenuPanel
           :panel-id="menuId"
           :label="label"
-          :entries="items"
+          :entries="visibleMenuEntries"
           :anchor="panelAnchor"
           :side="side"
           :align="align"

@@ -344,6 +344,37 @@ describe('KMenu', () => {
     })
   })
 
+  describe('visibility', () => {
+    it('leaves the hidden items out of the menu, with the separators they strand', async () => {
+      const { findTrigger, findPanel, findMenuItem } = mountMenu({
+        items: [
+          { label: 'Edit' },
+          { label: 'Archive', visible: false },
+          { separator: true },
+          { label: 'Delete', color: 'danger', visible: false },
+        ],
+      })
+      await openWithPointer(findTrigger())
+
+      expect(findMenuItem('Edit')).toBeDefined()
+      expect(findMenuItem('Archive')).toBeUndefined()
+      expect(findMenuItem('Delete')).toBeUndefined()
+      expect(findPanel()?.querySelector('[role="separator"]')).toBeNull()
+    })
+
+    it('renders nothing when every item is hidden', () => {
+      mountMenu({ items: [{ label: 'Edit', visible: false }, { separator: true }, { label: 'Delete', visible: false }] })
+
+      expect(document.querySelector('button')).toBeNull()
+    })
+
+    it('keeps its button when it is given no items at all', () => {
+      const { findTrigger } = mountMenu({ items: [] })
+
+      expect(findTrigger()).not.toBeNull()
+    })
+  })
+
   describe('custom trigger', () => {
     it('renders the trigger slot and wires it to the menu', async () => {
       const { findPanel } = mountMenu(
