@@ -83,7 +83,7 @@ export type {
   SliderSlots,
 } from './components/slider'
 export { KTextField } from './components/text-field'
-export type { TextFieldProps } from './components/text-field'
+export type { TextFieldProps, TextFieldSlots } from './components/text-field'
 export { KTextarea } from './components/textarea'
 export type { TextareaProps } from './components/textarea'
 export { useToast } from './components/toast'

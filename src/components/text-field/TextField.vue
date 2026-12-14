@@ -21,6 +21,8 @@ export interface TextFieldProps {
   trailingIconLabel?: string
   trailingActionLabel?: string
   trailingActionHref?: string
+  trailingActionIcon?: Component
+  keepTrailingActionEnabled?: boolean
   hint?: string
   errorMessage?: string
   invalid?: boolean
@@ -28,15 +30,20 @@ export interface TextFieldProps {
   ui?: Partial<Record<TextFieldSlotName, ClassNameValue>>
   class?: ClassNameValue
 }
+
+export interface TextFieldSlots {
+  'trailing-action'?: () => unknown
+}
 </script>
 
 <script setup lang="ts">
 import { CircleAlert } from '@lucide/vue'
 import { useSurface } from '../../shared/composables/useSurface'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useFieldDescription } from '../../shared/composables/useFieldDescription'
 import { useMaskedFieldModel } from '../../shared/composables/useMaskedFieldModel'
 import { textFieldTheme } from './text-field.theme'
+import { useElementWidth } from './useElementWidth'
 
 defineOptions({ inheritAttrs: false })
 
@@ -53,6 +60,8 @@ const emit = defineEmits<{
   trailingActionClick: [event: MouseEvent]
 }>()
 
+const slots = defineSlots<TextFieldSlots>()
+
 const fieldValue = defineModel<string>()
 const unmaskedFieldValue = defineModel<string>('unmasked')
 
@@ -61,10 +70,22 @@ const { maskedValue, updateMaskedFieldValue } = useMaskedFieldModel(() => props.
 const { fieldId, hintId, errorMessageId, isInvalid, describingElementId } = useFieldDescription(props)
 
 const trailingContent = computed(() => {
-  if (props.trailingActionLabel) return 'action'
+  if (props.trailingActionLabel || slots['trailing-action']) return 'action'
   if (!props.trailingIcon) return 'none'
   return props.trailingIconLabel ? 'iconButton' : 'icon'
 })
+
+const isTrailingActionDisabled = computed(() => props.disabled && !props.keepTrailingActionEnabled)
+
+const trailingActionElement = useTemplateRef<HTMLElement>('trailingActionElement')
+
+const trailingActionWidth = useElementWidth(trailingActionElement)
+
+const trailingActionWidthStyle = computed(() =>
+  trailingActionWidth.value === undefined
+    ? undefined
+    : { '--text-field-trailing-action-width': `${trailingActionWidth.value}px` },
+)
 
 const fieldSurface = useSurface(() => props.surface)
 
@@ -79,6 +100,7 @@ const textFieldSlots = computed(() =>
     trailingContent: trailingContent.value,
     invalid: isInvalid.value,
     disabled: props.disabled,
+    trailingActionDisabled: isTrailingActionDisabled.value,
   }),
 )
 
@@ -95,57 +117,73 @@ const fieldInputAttributes = computed(() => ({
 const trailingActionTag = computed(() => (props.trailingActionHref ? 'a' : 'button'))
 
 const trailingActionAttributes = computed(() => {
-  if (!props.trailingActionHref) return { type: 'button', disabled: props.disabled }
+  if (!props.trailingActionHref) return { type: 'button', disabled: isTrailingActionDisabled.value }
 
-  return props.disabled ? { 'role': 'link', 'aria-disabled': 'true' } : { href: props.trailingActionHref }
+  return isTrailingActionDisabled.value
+    ? { 'role': 'link', 'aria-disabled': 'true' }
+    : { href: props.trailingActionHref }
 })
 
 function emitTrailingActionClick(event: MouseEvent) {
-  if (!props.disabled) emit('trailingActionClick', event)
+  if (!isTrailingActionDisabled.value) emit('trailingActionClick', event)
 }
 </script>
 
 <template>
   <div :class="textFieldSlots.root({ class: [ui?.root, props.class] })">
-    <div :class="textFieldSlots.container({ class: ui?.container })">
-      <input
-        v-if="mask"
-        v-bind="{ ...$attrs, ...fieldInputAttributes }"
-        :value="maskedValue"
-        @input="updateMaskedFieldValue"
-      />
-      <input v-else v-bind="{ ...$attrs, ...fieldInputAttributes }" v-model="fieldValue" />
+    <div :class="textFieldSlots.container({ class: ui?.container })" :style="trailingActionWidthStyle">
+      <div :class="textFieldSlots.field({ class: ui?.field })">
+        <input
+          v-if="mask"
+          v-bind="{ ...$attrs, ...fieldInputAttributes }"
+          :value="maskedValue"
+          @input="updateMaskedFieldValue"
+        />
+        <input v-else v-bind="{ ...$attrs, ...fieldInputAttributes }" v-model="fieldValue" />
 
-      <label :for="fieldId" :class="textFieldSlots.label({ class: ui?.label })">{{ label }}</label>
+        <label :for="fieldId" :class="textFieldSlots.label({ class: ui?.label })">{{ label }}</label>
 
-      <component :is="leadingIcon" v-if="leadingIcon" :class="textFieldSlots.leadingIcon({ class: ui?.leadingIcon })" />
+        <component
+          :is="leadingIcon"
+          v-if="leadingIcon"
+          :class="textFieldSlots.leadingIcon({ class: ui?.leadingIcon })"
+        />
+
+        <button
+          v-if="trailingContent === 'iconButton'"
+          type="button"
+          :aria-label="trailingIconLabel"
+          :disabled="disabled"
+          :class="textFieldSlots.trailingIconButton({ class: ui?.trailingIconButton })"
+          @click="emit('trailingIconClick', $event)"
+        >
+          <component :is="trailingIcon" :class="textFieldSlots.trailingIcon({ class: ui?.trailingIcon })" />
+        </button>
+
+        <component
+          :is="trailingIcon"
+          v-else-if="trailingContent === 'icon'"
+          :class="textFieldSlots.trailingIcon({ class: ui?.trailingIcon })"
+        />
+      </div>
 
       <component
         :is="trailingActionTag"
         v-if="trailingContent === 'action'"
+        ref="trailingActionElement"
         v-bind="trailingActionAttributes"
         :class="textFieldSlots.trailingAction({ class: ui?.trailingAction })"
         @click="emitTrailingActionClick"
       >
-        {{ trailingActionLabel }}
+        <slot name="trailing-action">
+          <component
+            :is="trailingActionIcon"
+            v-if="trailingActionIcon"
+            :class="textFieldSlots.trailingActionIcon({ class: ui?.trailingActionIcon })"
+          />
+          {{ trailingActionLabel }}
+        </slot>
       </component>
-
-      <button
-        v-else-if="trailingContent === 'iconButton'"
-        type="button"
-        :aria-label="trailingIconLabel"
-        :disabled="disabled"
-        :class="textFieldSlots.trailingIconButton({ class: ui?.trailingIconButton })"
-        @click="emit('trailingIconClick', $event)"
-      >
-        <component :is="trailingIcon" :class="textFieldSlots.trailingIcon({ class: ui?.trailingIcon })" />
-      </button>
-
-      <component
-        :is="trailingIcon"
-        v-else-if="trailingContent === 'icon'"
-        :class="textFieldSlots.trailingIcon({ class: ui?.trailingIcon })"
-      />
     </div>
 
     <p v-if="errorMessage" :id="errorMessageId" :class="textFieldSlots.errorMessage({ class: ui?.errorMessage })">
