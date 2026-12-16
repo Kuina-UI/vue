@@ -53,6 +53,7 @@ const resolvedCancelLabel = useKuinaLabel('dialog.cancel', () => props.cancelLab
         variant="outline"
         color="neutral"
         size="lg"
+        :ui="{ base: 'light:bg-stone-950/8 dark:bg-stone-200/16' }"
         autofocus
         @click="emit('close', false)"
       />
