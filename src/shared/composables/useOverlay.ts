@@ -4,7 +4,6 @@ import {
   markRaw,
   onBeforeUnmount,
   onMounted,
-  reactive,
   shallowReactive,
   type VNodeProps,
 } from 'vue'
@@ -86,7 +85,7 @@ export function useOverlay<OverlayComponent extends Component>(overlayComponent:
     }
 
     return new Promise((resolveClose) => {
-      const openedOverlay: ShownOverlay = reactive({
+      const openedOverlay: ShownOverlay = shallowReactive({
         id: nextOverlayId++,
         component: rawOverlayComponent,
         props: { ...(overlayProps as Record<string, unknown> | undefined) },

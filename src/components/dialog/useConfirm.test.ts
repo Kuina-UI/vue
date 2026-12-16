@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { type App, createApp, h, nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { type App, createApp, defineComponent, h, nextTick } from 'vue'
 import { KOverlayHost } from '../../blocks/overlay-host'
 import { useConfirm } from '.'
 
@@ -38,6 +38,7 @@ afterEach(() => {
   mountedApps.splice(0).forEach((mountedApp) => mountedApp.unmount())
   document.body.replaceChildren()
   document.documentElement.style.overflow = ''
+  vi.restoreAllMocks()
 })
 
 describe('useConfirm', () => {
@@ -57,7 +58,8 @@ describe('useConfirm', () => {
       'Delete transaction?',
     )
     expect(document.activeElement).toBe(findDialogButton('Cancel'))
-    expect(findDialogButton('Delete transaction')?.className).toContain('light:text-red-600')
+    expect(findDialogButton('Delete transaction')?.className).toContain('light:before:bg-red-600')
+    expect(findDialog()!.querySelectorAll('button')).toHaveLength(2)
 
     findDialogButton('Delete transaction')!.click()
 
@@ -65,6 +67,27 @@ describe('useConfirm', () => {
     await waitForClosingAnimation()
 
     expect(findDialog()).toBeNull()
+  })
+
+  it('shows the icon before the title, without naming the dialog after it', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const ProviderLogo = defineComponent({ render: () => h('svg', { id: 'provider-logo' }) })
+
+    mountOverlayHost()
+    const isConfirmed = useConfirm()({ title: 'Disconnect provider?', icon: ProviderLogo })
+
+    await flushVueUpdates()
+
+    const dialogTitle = document.getElementById(findDialog()!.getAttribute('aria-labelledby')!)
+
+    expect(dialogTitle?.querySelector('[aria-hidden="true"] #provider-logo')).not.toBeNull()
+    expect(dialogTitle?.textContent?.trim()).toBe('Disconnect provider?')
+    expect(warnSpy).not.toHaveBeenCalled()
+
+    findDialogButton('Cancel')!.click()
+
+    await expect(isConfirmed).resolves.toBe(false)
+    await waitForClosingAnimation()
   })
 
   it('resolves with false when cancelled or dismissed', async () => {
