@@ -64,7 +64,7 @@ function runAfterAnimationFrames(frameCount: number, callback: () => void) {
   return () => cancelAnimationFrame(frameRequestId)
 }
 
-/** Slide a thumb under the selected element of a track, and jump without sliding when the track resizes. */
+/** Slide a thumb under the selected element of a track, and jump without sliding when the track resizes or a font loads, which moves the elements. */
 export function useSlidingThumb({ trackElement, findSelectedElement, placementSources }: SlidingThumbOptions) {
   const thumbPlacement = shallowRef<ThumbPlacement>()
   const isThumbPlaced = ref(false)
@@ -97,6 +97,10 @@ export function useSlidingThumb({ trackElement, findSelectedElement, placementSo
     })
   }
 
+  function realignThumb() {
+    jumpThumbToSelection()
+  }
+
   function slideThumbToSelection() {
     if (!isThumbPlaced.value) {
       jumpThumbToSelection('instant')
@@ -116,12 +120,14 @@ export function useSlidingThumb({ trackElement, findSelectedElement, placementSo
 
     if (!trackElement.value) return
 
-    trackResizeObserver = new ResizeObserver(() => jumpThumbToSelection())
+    trackResizeObserver = new ResizeObserver(realignThumb)
     trackResizeObserver.observe(trackElement.value)
+    document.fonts?.addEventListener('loadingdone', realignThumb)
   })
 
   onBeforeUnmount(() => {
     trackResizeObserver?.disconnect()
+    document.fonts?.removeEventListener('loadingdone', realignThumb)
     cancelThumbAnimationResume?.()
   })
 

@@ -75,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   mountedApps.splice(0).forEach((mountedApp) => mountedApp.unmount())
   document.body.replaceChildren()
+  Reflect.deleteProperty(document, 'fonts')
   vi.restoreAllMocks()
 })
 
@@ -188,6 +189,26 @@ describe('KSegmentedControl', () => {
 
       expect(findThumb()?.className).toContain('transition-[width,transform]')
       expect(findThumb()?.style.transform).toBe(`translateX(${trackPadding + 2 * (measuredOptionWidth + optionGap)}px)`)
+    })
+
+    it('covers the selected option again once a font loads and widens it, and stops listening when unmounted', async () => {
+      const documentFonts = new EventTarget()
+      Object.defineProperty(document, 'fonts', { value: documentFonts, configurable: true })
+      const stopListening = vi.spyOn(documentFonts, 'removeEventListener')
+      const { findThumb } = mountSegmentedControl({}, 'all')
+      await waitForAnimationFrames(3)
+
+      const widenedOptionWidth = measuredOptionWidth + 5
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'LABEL' ? widenedOptionWidth : measuredTrackWidth
+      })
+      documentFonts.dispatchEvent(new Event('loadingdone'))
+      await nextTick()
+
+      expect(findThumb()?.style.width).toBe(`${widenedOptionWidth}px`)
+
+      mountedApps.splice(0).forEach((mountedApp) => mountedApp.unmount())
+      expect(stopListening).toHaveBeenCalledWith('loadingdone', expect.any(Function))
     })
 
     it('stays narrower by one pixel when it would touch the end of the track', async () => {
