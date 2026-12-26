@@ -82,6 +82,7 @@ export function useFloatingPosition(
 ) {
   const floatingPosition = shallowRef<FloatingPosition>()
   const anchorWidth = shallowRef(0)
+  const isRightToLeft = shallowRef(false)
 
   const strategy = computed(() => toValue(options.strategy) ?? 'absolute')
 
@@ -106,6 +107,8 @@ export function useFloatingPosition(
       return
     }
 
+    isRightToLeft.value = getComputedStyle(floating).direction === 'rtl'
+
     const positionContext: FloatingPositionContext = {
       anchorRect: { x: anchorBounds.x, y: anchorBounds.y, width: anchorBounds.width, height: anchorBounds.height },
       floatingSize: { width: floating.offsetWidth, height: floating.offsetHeight },
@@ -113,6 +116,7 @@ export function useFloatingPosition(
         width: document.documentElement.clientWidth,
         height: document.documentElement.clientHeight,
       },
+      isRightToLeft: isRightToLeft.value,
     }
 
     const viewportPosition = computeFloatingPosition(
@@ -189,5 +193,5 @@ export function useFloatingPosition(
 
   const floatingPlacement = computed(() => floatingPosition.value?.placement ?? requestedPlacement.value)
 
-  return { floatingStyles, floatingPlacement, isPositioned, updatePosition }
+  return { floatingStyles, floatingPlacement, isRightToLeft, isPositioned, updatePosition }
 }

@@ -28,7 +28,12 @@ defineExpose({ panelElement })
 
 const panelPositionModifiers = computed(() => (props.flip ? [flipFloatingPosition()] : []))
 
-const { floatingStyles, floatingPlacement, isPositioned } = useFloatingPosition(() => props.anchorElement, panelElement, {
+const {
+  floatingStyles,
+  floatingPlacement,
+  isRightToLeft,
+  isPositioned,
+} = useFloatingPosition(() => props.anchorElement, panelElement, {
   open: true,
   side: () => props.side,
   align: () => props.align,
@@ -43,7 +48,7 @@ watch(isPositioned, (hasBeenPositioned) => {
 
 const panelStyles = computed(() => ({
   ...floatingStyles.value,
-  transformOrigin: findFloatingTransformOrigin(floatingPlacement.value),
+  transformOrigin: findFloatingTransformOrigin(floatingPlacement.value, isRightToLeft.value),
 }))
 
 const panelSlots = computed(() => datePickerTheme())

@@ -47,7 +47,7 @@ let submenuCloseTimer: ReturnType<typeof setTimeout> | undefined
 
 const panelPositionModifiers = computed(() => (menuContext.menuSettings.value.flip ? [flipFloatingPosition()] : []))
 
-const { floatingStyles, floatingPlacement, isPositioned } = useFloatingPosition(() => props.anchor, menuPanel, {
+const { floatingStyles, floatingPlacement, isRightToLeft, isPositioned } = useFloatingPosition(() => props.anchor, menuPanel, {
   open: true,
   side: () => props.side,
   align: () => props.align,
@@ -225,8 +225,8 @@ const handlePanelNavigationKeys = createShortcutHandler({
   'arrowup': () => focusSiblingMenuItem(-1),
   'home': () => focusMenuTarget('firstItem'),
   'end': () => focusMenuTarget('lastItem'),
-  'arrowright': moveIntoFocusedMenuItem,
-  'arrowleft': moveOutOfFocusedMenuItem,
+  'arrowright': () => (isRightToLeft.value ? moveOutOfFocusedMenuItem() : moveIntoFocusedMenuItem()),
+  'arrowleft': () => (isRightToLeft.value ? moveIntoFocusedMenuItem() : moveOutOfFocusedMenuItem()),
   'escape': () => (props.isSubmenu ? emit('requestClose') : menuContext.closeMenu({ restoreFocus: true })),
   'tab': closeMenuAndLetFocusMoveOn,
   'shift+tab': closeMenuAndLetFocusMoveOn,
@@ -362,7 +362,7 @@ onBeforeUnmount(() => clearTimeout(submenuCloseTimer))
         :label="openSubmenu.menuItem.label"
         :entries="openSubmenu.menuItem.submenu"
         :anchor="submenuAnchorElement"
-        side="right"
+        :side="isRightToLeft ? 'left' : 'right'"
         align="start"
         width="auto"
         :side-offset="4"

@@ -10,12 +10,16 @@ export const floatingPanelTransitionClasses = {
 const transformOriginOppositeSides = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const
 
 /** Find the point a floating panel zooms from: the edge facing its anchor, on the side it is aligned with. */
-export function findFloatingTransformOrigin(placement: Pick<FloatingPlacement, 'side' | 'align'>) {
+export function findFloatingTransformOrigin(
+  placement: Pick<FloatingPlacement, 'side' | 'align'>,
+  isRightToLeft: boolean,
+) {
   const anchorFacingEdge = transformOriginOppositeSides[placement.side]
   const isVerticalSide = placement.side === 'top' || placement.side === 'bottom'
-  const alignedEdges = isVerticalSide
-    ? { start: 'left', center: 'center', end: 'right' }
-    : { start: 'top', center: 'center', end: 'bottom' }
+  const horizontalEdges = isRightToLeft
+    ? { start: 'right', center: 'center', end: 'left' }
+    : { start: 'left', center: 'center', end: 'right' }
+  const alignedEdges = isVerticalSide ? horizontalEdges : { start: 'top', center: 'center', end: 'bottom' }
 
   return isVerticalSide
     ? `${alignedEdges[placement.align]} ${anchorFacingEdge}`

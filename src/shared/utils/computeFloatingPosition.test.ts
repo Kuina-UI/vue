@@ -6,6 +6,7 @@ const positionContext: FloatingPositionContext = {
   anchorRect: { x: 100, y: 50, width: 200, height: 40 },
   floatingSize: { width: 120, height: 300 },
   viewportSize: { width: 1280, height: 800 },
+  isRightToLeft: false,
 }
 
 function createPlacement(overrides: Partial<FloatingPlacement> = {}): FloatingPlacement {
@@ -63,6 +64,38 @@ describe('placeFloatingAgainstAnchor', () => {
     const placement = createPlacement({ side: 'top', align: 'end' })
 
     expect(placeFloatingAgainstAnchor(positionContext, placement).placement).toEqual(placement)
+  })
+})
+
+describe('placeFloatingAgainstAnchor in a right-to-left page', () => {
+  const rightToLeftContext: FloatingPositionContext = { ...positionContext, isRightToLeft: true }
+
+  it.each([
+    { side: 'bottom', align: 'start', expectedX: 180 },
+    { side: 'bottom', align: 'center', expectedX: 140 },
+    { side: 'bottom', align: 'end', expectedX: 100 },
+    { side: 'top', align: 'start', expectedX: 180 },
+    { side: 'top', align: 'end', expectedX: 100 },
+  ] as const)('starts from the right edge of the anchor at $side-$align', ({ side, align, expectedX }) => {
+    const placement = createPlacement({ side, align })
+    const floatingPosition = placeFloatingAgainstAnchor(rightToLeftContext, placement)
+
+    expect(floatingPosition.x).toBe(expectedX)
+    expect(floatingPosition.placement).toEqual(placement)
+  })
+
+  it('moves a start or end alignment inward by a positive align offset', () => {
+    const startPosition = placeFloatingAgainstAnchor(rightToLeftContext, createPlacement({ alignOffset: 8 }))
+    const endPosition = placeFloatingAgainstAnchor(rightToLeftContext, createPlacement({ align: 'end', alignOffset: 8 }))
+
+    expect(startPosition.x).toBe(172)
+    expect(endPosition.x).toBe(108)
+  })
+
+  it('keeps the start of a left or right side at the top of the anchor', () => {
+    const besidePosition = placeFloatingAgainstAnchor(rightToLeftContext, createPlacement({ side: 'left' }))
+
+    expect(besidePosition).toMatchObject({ x: -20, y: 50 })
   })
 })
 

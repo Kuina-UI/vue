@@ -37,6 +37,7 @@ export interface FloatingPositionContext {
   anchorRect: BoxRect
   floatingSize: BoxSize
   viewportSize: BoxSize
+  isRightToLeft: boolean
 }
 
 export interface FloatingPosition {

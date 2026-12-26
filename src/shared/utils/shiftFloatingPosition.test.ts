@@ -10,7 +10,7 @@ const viewportPadding = 15
 function placeWithShift(anchorRect: BoxRect, side: FloatingSide) {
   const placement: FloatingPlacement = { side, align: 'center', sideOffset: 5, alignOffset: 0 }
 
-  return computeFloatingPosition({ anchorRect, floatingSize, viewportSize }, placement, [
+  return computeFloatingPosition({ anchorRect, floatingSize, viewportSize, isRightToLeft: false }, placement, [
     shiftFloatingPosition(viewportPadding),
   ])
 }

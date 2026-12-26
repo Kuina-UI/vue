@@ -7,7 +7,7 @@ export const menuTheme = tv({
   slots: {
     root: 'inline-flex h-fit',
     panel:
-      'z-60 rounded-xl border border-line bg-widget p-1.5 text-left text-sm leading-5 font-normal shadow-lg outline-hidden transition duration-350 ease-[cubic-bezier(0.19,1,0.22,1)] starting:scale-95 starting:opacity-0',
+      'z-60 rounded-xl border border-line bg-widget p-1.5 text-start text-sm leading-5 font-normal shadow-lg outline-hidden transition duration-350 ease-[cubic-bezier(0.19,1,0.22,1)] starting:scale-95 starting:opacity-0',
     separator: '-mx-1.5 my-1.5 h-px bg-line',
     groupLabel: 'px-2 py-1.5 text-muted',
     header: 'px-2 py-1.5',
@@ -19,11 +19,11 @@ export const menuTheme = tv({
     itemText: 'min-w-0 flex-1',
     itemLabel: 'block truncate',
     itemDescription: 'block truncate text-muted',
-    itemShortcut: 'shrink-0 pl-2 font-sans text-muted',
+    itemShortcut: 'shrink-0 ps-2 font-sans text-muted',
     itemActions:
-      '-mr-1.25 flex h-5 shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100',
+      '-me-1.25 flex h-5 shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100',
     submenuIcon:
-      'my-0.5 -mr-0.5 size-4 shrink-0 opacity-75 transition-opacity group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 group-aria-expanded/menu-item:opacity-100',
+      'my-0.5 -me-0.5 size-4 shrink-0 opacity-75 transition-opacity group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 group-aria-expanded/menu-item:opacity-100 rtl:-scale-x-100',
     indicatorWrapper: 'flex h-5 shrink-0 items-center',
     indicator: 'flex size-4.5 items-center justify-center',
     indicatorCheckIcon: '',
@@ -90,12 +90,12 @@ export const menuTheme = tv({
     },
   },
   compoundVariants: [
-    { side: 'bottom', align: 'start', class: { panel: 'origin-top-left' } },
+    { side: 'bottom', align: 'start', class: { panel: 'origin-top-left rtl:origin-top-right' } },
     { side: 'bottom', align: 'center', class: { panel: 'origin-top' } },
-    { side: 'bottom', align: 'end', class: { panel: 'origin-top-right' } },
-    { side: 'top', align: 'start', class: { panel: 'origin-bottom-left' } },
+    { side: 'bottom', align: 'end', class: { panel: 'origin-top-right rtl:origin-top-left' } },
+    { side: 'top', align: 'start', class: { panel: 'origin-bottom-left rtl:origin-bottom-right' } },
     { side: 'top', align: 'center', class: { panel: 'origin-bottom' } },
-    { side: 'top', align: 'end', class: { panel: 'origin-bottom-right' } },
+    { side: 'top', align: 'end', class: { panel: 'origin-bottom-right rtl:origin-bottom-left' } },
     { side: 'right', align: 'start', class: { panel: 'origin-top-left' } },
     { side: 'right', align: 'center', class: { panel: 'origin-left' } },
     { side: 'right', align: 'end', class: { panel: 'origin-bottom-left' } },

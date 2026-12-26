@@ -559,6 +559,21 @@ describe('KMenu', () => {
       expect(document.activeElement).toBe(findMenuItem('Household'))
     })
 
+    it('opens the submenu with the left arrow and closes it with the right one in a right-to-left page', async () => {
+      document.body.style.direction = 'rtl'
+      const { findPanels } = await openOnMoveTo()
+
+      pressKey('ArrowLeft')
+      await flushVueUpdates()
+      expect(findPanels()).toHaveLength(2)
+
+      pressKey('ArrowRight')
+      await flushVueUpdates()
+      expect(findPanels()).toHaveLength(1)
+
+      document.body.style.removeProperty('direction')
+    })
+
     it('opens the submenu on its first item with Enter', async () => {
       const { findMenuItem } = await openOnMoveTo()
 

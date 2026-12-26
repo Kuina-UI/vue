@@ -7,7 +7,12 @@ const viewportSize = { width: 1000, height: 800 }
 const floatingSize = { width: 200, height: 300 }
 
 function createPositionContext(anchorX: number, anchorY: number): FloatingPositionContext {
-  return { anchorRect: { x: anchorX, y: anchorY, width: 100, height: 40 }, floatingSize, viewportSize }
+  return {
+    anchorRect: { x: anchorX, y: anchorY, width: 100, height: 40 },
+    floatingSize,
+    viewportSize,
+    isRightToLeft: false,
+  }
 }
 
 function createPlacement(side: FloatingSide): FloatingPlacement {
@@ -46,6 +51,7 @@ describe('flipFloatingPosition', () => {
       anchorRect: { x: 100, y: 250, width: 100, height: 40 },
       floatingSize: { width: 200, height: 500 },
       viewportSize,
+      isRightToLeft: false,
     }
 
     expect(placeWithFlip(positionContext, 'bottom').placement.side).toBe('bottom')
